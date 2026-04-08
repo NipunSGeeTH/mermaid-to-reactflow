@@ -30,6 +30,7 @@ function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
     id,
     label: label || existing?.label || id,
     shape: id === 'start_end' ? 'circle' : 'round',
+    role: 'state',
   })
 }
 

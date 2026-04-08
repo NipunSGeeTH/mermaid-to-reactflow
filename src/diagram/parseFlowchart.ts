@@ -163,6 +163,7 @@ export function parseFlowchart(text: string): ParseResult {
               id: ref.id,
               label: ref.label || ref.id,
               shape: ref.shape || 'rect',
+              role: 'generic',
             })
           } else {
             const existing = nodes.get(ref.id)!
@@ -170,6 +171,7 @@ export function parseFlowchart(text: string): ParseResult {
               ...existing,
               label: ref.label || existing.label,
               shape: ref.shape || existing.shape,
+              role: existing.role || 'generic',
             })
           }
         }
@@ -192,6 +194,7 @@ export function parseFlowchart(text: string): ParseResult {
           id: standalone.id,
           label: standalone.label || existing?.label || standalone.id,
           shape: standalone.shape || existing?.shape || 'rect',
+          role: existing?.role || 'generic',
         })
         continue
       }

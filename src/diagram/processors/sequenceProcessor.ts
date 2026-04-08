@@ -23,6 +23,7 @@ function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
     id,
     label: label || existing?.label || id,
     shape: 'rect',
+    role: existing?.role || 'participant',
   })
 }
 
@@ -48,6 +49,7 @@ function createEventNode(nodes: Map<string, ParsedNode>, label: string, index: n
     id,
     label,
     shape: 'stadium',
+    role: 'event',
   })
   return id
 }

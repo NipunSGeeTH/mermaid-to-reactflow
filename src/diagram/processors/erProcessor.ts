@@ -11,7 +11,37 @@ function addEntity(map: Map<string, ParsedNode>, raw: string) {
     id,
     label: existing?.label || raw.trim(),
     shape: 'rect',
+    role: 'entity',
+    sections: existing?.sections,
   })
+}
+
+function ensureEntityNode(map: Map<string, ParsedNode>, raw: string) {
+  const id = raw.trim().replace(/[^A-Za-z0-9_:-]/g, '_')
+  const existing = map.get(id)
+  const node: ParsedNode = {
+    id,
+    label: existing?.label || raw.trim(),
+    shape: 'rect',
+    role: 'entity',
+    sections: existing?.sections || [{ title: 'Fields', items: [] }],
+  }
+  map.set(id, node)
+  return node
+}
+
+function pushEntityField(node: ParsedNode, field: string) {
+  const normalized = field.trim()
+  if (!normalized) {
+    return
+  }
+
+  const sections = node.sections || [{ title: 'Fields', items: [] }]
+  if (!sections[0].items.includes(normalized)) {
+    sections[0].items.push(normalized)
+  }
+  node.sections = sections
+  node.role = 'entity'
 }
 
 export function parseErDiagram(text: string): ParseResult {
@@ -19,6 +49,7 @@ export function parseErDiagram(text: string): ParseResult {
   const nodes = new Map<string, ParsedNode>()
   const edges: { id: string; source: string; target: string; style: 'solid' | 'dotted' | 'thick'; label?: string }[] = []
   const warnings: string[] = []
+  let activeEntityId: string | null = null
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index].trim()
@@ -27,6 +58,24 @@ export function parseErDiagram(text: string): ParseResult {
     }
 
     if (/^erDiagram\b/i.test(line) || line === '{' || line === '}') {
+      if (line === '}') {
+        activeEntityId = null
+      }
+      continue
+    }
+
+    const blockOpen = line.match(/^([A-Za-z0-9_-]+)\s*\{$/)
+    if (blockOpen) {
+      const node = ensureEntityNode(nodes, blockOpen[1])
+      activeEntityId = node.id
+      continue
+    }
+
+    if (activeEntityId && !line.includes('|') && !line.includes('--') && !line.includes('..')) {
+      const node = nodes.get(activeEntityId)
+      if (node) {
+        pushEntityField(node, line)
+      }
       continue
     }
 
@@ -40,6 +89,12 @@ export function parseErDiagram(text: string): ParseResult {
       const label = relation[4]?.trim()
       addEntity(nodes, left)
       addEntity(nodes, right)
+      if (nodes.get(left)) {
+        nodes.get(left)!.role = 'entity'
+      }
+      if (nodes.get(right)) {
+        nodes.get(right)!.role = 'entity'
+      }
       edges.push({
         id: `er-${left}-${right}-${edges.length + 1}`,
         source: left,
@@ -52,7 +107,7 @@ export function parseErDiagram(text: string): ParseResult {
 
     const entityOpen = line.match(/^([A-Za-z0-9_-]+)\s*\{$/)
     if (entityOpen) {
-      addEntity(nodes, entityOpen[1])
+      ensureEntityNode(nodes, entityOpen[1])
       continue
     }
 

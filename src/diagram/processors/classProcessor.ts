@@ -32,7 +32,51 @@ function addNode(map: Map<string, ParsedNode>, raw: string) {
     id,
     label: existing?.label || raw.trim(),
     shape: 'rect',
+    role: 'class',
+    sections: existing?.sections,
   })
+}
+
+function ensureClassNode(
+  map: Map<string, ParsedNode>,
+  className: string,
+): ParsedNode {
+  const id = className.trim().replace(/[^A-Za-z0-9_:-]/g, '_')
+  const existing = map.get(id)
+  const node: ParsedNode = {
+    id,
+    label: existing?.label || className.trim(),
+    shape: 'rect',
+    role: 'class',
+    sections: existing?.sections || [
+      { title: 'Attributes', items: [] },
+      { title: 'Methods', items: [] },
+    ],
+  }
+  map.set(id, node)
+  return node
+}
+
+function pushClassMember(node: ParsedNode, member: string) {
+  const normalized = member.trim()
+  if (!normalized) {
+    return
+  }
+
+  const sections = node.sections || [
+    { title: 'Attributes', items: [] },
+    { title: 'Methods', items: [] },
+  ]
+  const methodSection = sections.find((section) => section.title === 'Methods')
+  const attributeSection = sections.find((section) => section.title === 'Attributes')
+  const targetSection = normalized.includes('(') ? methodSection : attributeSection
+
+  if (targetSection && !targetSection.items.includes(normalized)) {
+    targetSection.items.push(normalized)
+  }
+
+  node.sections = sections
+  node.role = 'class'
 }
 
 function extractEntityName(fragment: string, pick: 'first' | 'last') {
@@ -66,6 +110,7 @@ export function parseClassDiagram(text: string): ParseResult {
   const nodes = new Map<string, ParsedNode>()
   const edges: { id: string; source: string; target: string; style: 'solid' | 'dotted' | 'thick'; label?: string }[] = []
   const warnings: string[] = []
+  let activeClassId: string | null = null
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index].trim()
@@ -74,12 +119,30 @@ export function parseClassDiagram(text: string): ParseResult {
     }
 
     if (/^classDiagram\b/i.test(line) || line === '{' || line === '}') {
+      if (line === '}' ) {
+        activeClassId = null
+      }
+      continue
+    }
+
+    const blockOpen = line.match(/^class\s+([A-Za-z0-9_:-]+)\s*\{$/i)
+    if (blockOpen) {
+      const classNode = ensureClassNode(nodes, blockOpen[1])
+      activeClassId = classNode.id
+      continue
+    }
+
+    if (activeClassId && !findRelation(line) && !/^class\s+/i.test(line)) {
+      const memberNode = nodes.get(activeClassId)
+      if (memberNode) {
+        pushClassMember(memberNode, line)
+      }
       continue
     }
 
     if (/^class\s+/i.test(line) && !line.includes(':')) {
       const className = line.replace(/^class\s+/i, '').trim().replace(/\s*\{.*$/, '')
-      addNode(nodes, className)
+      ensureClassNode(nodes, className)
       continue
     }
 
@@ -100,6 +163,12 @@ export function parseClassDiagram(text: string): ParseResult {
 
       addNode(nodes, left)
       addNode(nodes, right)
+      if (nodes.get(left)) {
+        nodes.get(left)!.role = 'class'
+      }
+      if (nodes.get(right)) {
+        nodes.get(right)!.role = 'class'
+      }
       edges.push({
         id: `class-${left}-${right}-${edges.length + 1}`,
         source: left.replace(/[^A-Za-z0-9_:-]/g, '_'),
@@ -112,7 +181,13 @@ export function parseClassDiagram(text: string): ParseResult {
 
     if (/^class\s+/i.test(line) || line.includes(':')) {
       const ref = line.replace(/^class\s+/i, '').split(':')[0].trim().split(/\s+/)[0]
-      addNode(nodes, ref)
+      if (ref) {
+        ensureClassNode(nodes, ref)
+        const memberPart = line.split(':').slice(1).join(':').trim()
+        if (memberPart) {
+          pushClassMember(nodes.get(ref)!, memberPart)
+        }
+      }
       continue
     }
 

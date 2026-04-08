@@ -2,10 +2,20 @@ export type FlowDirection = 'TB' | 'LR' | 'RL' | 'BT'
 
 export type NodeShape = 'rect' | 'round' | 'circle' | 'diamond' | 'stadium'
 
+export type NodeRole = 'generic' | 'participant' | 'event' | 'state' | 'class' | 'entity'
+
+export type NodeSection = {
+  title: string
+  items: string[]
+}
+
 export type ParsedNode = {
   id: string
   label: string
   shape: NodeShape
+  role?: NodeRole
+  sections?: NodeSection[]
+  parentId?: string
 }
 
 export type ParsedEdge = {

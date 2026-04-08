@@ -10,10 +10,23 @@ import ReactFlow, {
   type Edge,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
+import { ClassNode } from './diagram/ClassNode'
+import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
+import { SequenceLaneNode } from './diagram/SequenceLaneNode'
+import { StateNode } from './diagram/StateNode'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
 import { getDiagramTheme } from './diagram/diagramTheme'
 import './App.css'
+
+const nodeTypes = {
+  diagramNode: DiagramNode,
+  sequenceLaneNode: SequenceLaneNode,
+  sequenceEventNode: SequenceLaneNode,
+  stateNode: StateNode,
+  classNode: ClassNode,
+  entityNode: EntityNode,
+}
 
 const SAMPLE = `flowchart LR
   A[User writes Mermaid] --> B{Parser}
@@ -170,12 +183,12 @@ function App() {
           <div className="canvas">
             <ReactFlow
               className="flow-view"
+              nodeTypes={nodeTypes}
               nodes={nodes}
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onReconnect={onReconnect}
-              nodeTypes={{ diagramNode: DiagramNode }}
               style={{ width: '100%', height: '100%' }}
               fitView
             >
