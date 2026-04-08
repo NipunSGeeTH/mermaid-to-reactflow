@@ -26,7 +26,7 @@ export function buildDiagramFromMermaid(text: string): PipelineResult {
   }
 
   try {
-    const state = buildReactFlowState(parsed.data)
+    const state = buildReactFlowState(parsed.data, diagramType)
     return {
       diagramType,
       ...state,

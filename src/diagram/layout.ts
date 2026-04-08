@@ -1,14 +1,20 @@
 import * as dagre from 'dagre'
 import { MarkerType, type Edge, type Node } from 'reactflow'
+import type { DiagramType } from './detectDiagramType'
+import { getDiagramTheme } from './diagramTheme'
 import type { ParsedFlowchart } from './types'
 
 const NODE_WIDTH = 180
 const NODE_HEIGHT = 56
 
-export function buildReactFlowState(parsed: ParsedFlowchart): {
+export function buildReactFlowState(
+  parsed: ParsedFlowchart,
+  diagramType: DiagramType,
+): {
   nodes: Node[]
   edges: Edge[]
 } {
+  const theme = getDiagramTheme(diagramType)
   const graph = new dagre.graphlib.Graph()
   graph.setDefaultEdgeLabel(() => ({}))
   graph.setGraph({
@@ -33,8 +39,8 @@ export function buildReactFlowState(parsed: ParsedFlowchart): {
     const position = graph.node(node.id)
     return {
       id: node.id,
-      type: 'default',
-      data: { label: node.label, shape: node.shape },
+      type: 'diagramNode',
+      data: { label: node.label, shape: node.shape, diagramType },
       position: {
         x: position.x - NODE_WIDTH / 2,
         y: position.y - NODE_HEIGHT / 2,
@@ -42,9 +48,9 @@ export function buildReactFlowState(parsed: ParsedFlowchart): {
       style: {
         width: NODE_WIDTH,
         minHeight: NODE_HEIGHT,
-        borderRadius: node.shape === 'round' ? 14 : node.shape === 'circle' ? 28 : 8,
-        borderColor: node.shape === 'diamond' ? '#92400e' : '#334155',
-        background: node.shape === 'diamond' ? '#fff7ed' : '#f8fafc',
+        borderRadius: node.shape === 'circle' ? 999 : node.shape === 'round' ? 16 : theme.nodeRadius,
+        borderColor: theme.border,
+        background: theme.surface,
         borderWidth: 2,
       },
     }
@@ -52,20 +58,31 @@ export function buildReactFlowState(parsed: ParsedFlowchart): {
 
   const edges: Edge[] = parsed.edges.map((edge) => {
     const style: Edge['style'] = {
-      stroke: '#1e293b',
-      strokeWidth: edge.style === 'thick' ? 2.8 : 1.8,
+      stroke: theme.edge,
+      strokeWidth: diagramType === 'sequenceDiagram' ? 2.4 : edge.style === 'thick' ? 2.8 : 1.8,
       strokeDasharray: edge.style === 'dotted' ? '5 4' : undefined,
     }
+
+    const edgeType =
+      diagramType === 'sequenceDiagram'
+        ? 'step'
+        : diagramType === 'stateDiagram'
+          ? 'smoothstep'
+          : diagramType === 'classDiagram'
+            ? 'bezier'
+            : diagramType === 'erDiagram'
+              ? 'straight'
+              : 'smoothstep'
 
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      type: 'smoothstep',
+      type: edgeType,
       label: edge.label,
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: '#1e293b',
+        color: theme.edge,
       },
       style,
     }

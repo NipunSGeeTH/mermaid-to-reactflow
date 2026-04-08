@@ -36,6 +36,18 @@ h1 {
   color: #334155;
 }
 
+.diagram-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .controls {
   display: flex;
   gap: 0.5rem;
@@ -70,6 +82,7 @@ button:hover {
   display: grid;
   grid-template-columns: 380px 1fr;
   gap: 1rem;
+  align-items: stretch;
 }
 
 .editor-pane,
@@ -140,7 +153,16 @@ textarea {
 
 .canvas {
   flex: 1;
-  min-height: 440px;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f8fafc, #eef2ff);
+}
+
+.flow-view {
+  width: 100%;
+  height: 100%;
 }
 
 @media (max-width: 980px) {

@@ -10,7 +10,9 @@ import ReactFlow, {
   type Edge,
 } from 'reactflow'
 import 'reactflow/dist/style.css'
+import { DiagramNode } from './diagram/DiagramNode'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
+import { getDiagramTheme } from './diagram/diagramTheme'
 import './App.css'
 
 const SAMPLE = `flowchart LR
@@ -74,6 +76,7 @@ function App() {
   }, [result])
 
   const activeResult = result.error ? lastGoodResult : result
+  const theme = getDiagramTheme(activeResult.diagramType)
   const [nodes, setNodes, onNodesChange] = useNodesState(activeResult.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(activeResult.edges)
 
@@ -96,6 +99,9 @@ function App() {
           <p className="eyebrow">MVP</p>
           <h1>Mermaid to React Flow</h1>
           <p className="subtitle">Paste Mermaid text and preview it as an interactive React Flow chart.</p>
+          <p className="diagram-chip" style={{ background: theme.accentSoft, color: theme.border }}>
+            {theme.name} mode
+          </p>
         </div>
 
         {result.diagramType === 'flowchart' ? (
@@ -163,11 +169,14 @@ function App() {
           </div>
           <div className="canvas">
             <ReactFlow
+              className="flow-view"
               nodes={nodes}
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onReconnect={onReconnect}
+              nodeTypes={{ diagramNode: DiagramNode }}
+              style={{ width: '100%', height: '100%' }}
               fitView
             >
               <Background gap={18} size={1.2} color="#94a3b8" />
