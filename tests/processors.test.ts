@@ -36,6 +36,19 @@ describe('sequence processor', () => {
     expect(parsed.data.nodes.some((node) => node.meta?.kind === 'note')).toBe(true)
     expect(parsed.data.nodes.some((node) => node.meta?.placement === 'over')).toBe(true)
     expect(parsed.data.nodes.some((node) => node.meta?.placement === 'right of')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.label.includes('across multiple lines'))).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
+  it('parses rect blocks as sequence control regions', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-rect.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'block' && node.meta?.blockType === 'rect')).toBe(true)
     expect(parsed.data.warnings.length).toBe(0)
   })
 

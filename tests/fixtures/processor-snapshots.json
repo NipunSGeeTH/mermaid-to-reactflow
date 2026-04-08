@@ -27,7 +27,9 @@
       "Pong",
       "Request data",
       "Retry request",
-      "Return data"
+      "Return data",
+      "and",
+      "else"
     ],
     "edgeSummaries": [
       "API->U:Pong",
@@ -37,14 +39,14 @@
       "U->API:Request data",
       "U->API:Retry request",
       "event_1->event_2",
-      "event_1->event_4",
+      "event_1->event_4:else",
       "event_1->event_6",
       "event_10->event_11",
       "event_2->event_3",
       "event_4->event_5",
       "event_6->event_7",
       "event_6->event_8",
-      "event_8->event_10",
+      "event_8->event_10:and",
       "event_8->event_9"
     ],
     "warnings": []
@@ -83,7 +85,9 @@
       "Request diagram",
       "Retry parsing",
       "Return nodes",
-      "View sample"
+      "View sample",
+      "and",
+      "else"
     ],
     "edgeSummaries": [
       "API->UI:Layout result",
@@ -95,7 +99,7 @@
       "UI->API:Request diagram",
       "UI->API:Retry parsing",
       "event_1->event_2",
-      "event_1->event_5",
+      "event_1->event_5:else",
       "event_1->event_9",
       "event_11->event_12",
       "event_13->event_14",
@@ -105,7 +109,7 @@
       "event_6->event_7",
       "event_7->event_8",
       "event_9->event_10",
-      "event_9->event_11",
+      "event_9->event_11:and",
       "event_9->event_13"
     ],
     "warnings": []

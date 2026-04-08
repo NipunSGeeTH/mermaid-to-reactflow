@@ -2,11 +2,20 @@ import type { ParseResult, ParsedEdge, ParsedNode } from '../types'
 
 const MESSAGE_OPERATORS = ['-->>', '->>', '-->', '->', '-x', '--x'] as const
 
-type BlockType = 'alt' | 'opt' | 'loop' | 'par'
+type BlockType = 'alt' | 'opt' | 'loop' | 'par' | 'rect'
 
 type BlockStackEntry = {
   id: string
   type: BlockType
+}
+
+type NotePlacement = 'over' | 'right of' | 'left of'
+
+type ActiveNote = {
+  id: string
+  placement: NotePlacement
+  anchors: string[]
+  lines: string[]
 }
 
 function getId(raw: string) {
@@ -60,19 +69,31 @@ function createEventNode(
   return id
 }
 
-function parseNoteStatement(line: string) {
-  const match = line.match(/^note\s+(over|right of|left of)\s+(.+?)\s*:\s*(.+)$/i)
+function parseBlockStart(line: string) {
+  const match = line.match(/^(alt|opt|loop|par|rect)\b\s*(.*)$/i)
   if (!match) {
     return null
   }
 
   return {
-    placement: match[1].toLowerCase() as 'over' | 'right of' | 'left of',
+    type: match[1].toLowerCase() as BlockType,
+    title: match[2]?.trim() || '',
+  }
+}
+
+function parseNoteStatement(line: string) {
+  const match = line.match(/^note\s+(over|right of|left of)\s+(.+?)(?:\s*:\s*(.+))?$/i)
+  if (!match) {
+    return null
+  }
+
+  return {
+    placement: match[1].toLowerCase() as NotePlacement,
     anchors: match[2]
       .split(',')
       .map((part) => getId(part))
       .filter(Boolean),
-    text: match[3].trim(),
+    text: match[3]?.trim() || '',
   }
 }
 
@@ -82,6 +103,7 @@ export function parseSequenceDiagram(text: string): ParseResult {
   const edges: ParsedEdge[] = []
   const warnings: string[] = []
   const blockStack: BlockStackEntry[] = []
+  let activeNote: ActiveNote | null = null
   let eventCounter = 0
   let previousEventNodeId: string | null = null
 
@@ -106,6 +128,20 @@ export function parseSequenceDiagram(text: string): ParseResult {
       continue
     }
 
+    if (activeNote) {
+      if (/^end\s+note\b/i.test(line)) {
+        const noteNode = nodes.get(activeNote.id)
+        if (noteNode) {
+          noteNode.label = activeNote.lines.join('\n').trim() || noteNode.label
+        }
+        activeNote = null
+        continue
+      }
+
+      activeNote.lines.push(line)
+      continue
+    }
+
     if (/^sequenceDiagram\b/i.test(line) || /^autonumber\b/i.test(line)) {
       continue
     }
@@ -120,19 +156,28 @@ export function parseSequenceDiagram(text: string): ParseResult {
         rowIndex: eventCounter,
       })
       linkToTimeline(noteNodeId, 'dotted')
+
+      if (!note.text) {
+        activeNote = {
+          id: noteNodeId,
+          placement: note.placement,
+          anchors: note.anchors,
+          lines: [],
+        }
+      }
       continue
     }
 
-    const blockStart = line.match(/^(alt|opt|loop|par)\b\s*(.*)$/i)
+    const blockStart = parseBlockStart(line)
     if (blockStart) {
       eventCounter += 1
-      const keyword = blockStart[1].toLowerCase() as BlockType
-      const title = blockStart[2]?.trim()
+      const keyword = blockStart.type
+      const title = blockStart.title
       const blockNodeId = createEventNode(
         nodes,
         title ? `${keyword.toUpperCase()}: ${title}` : keyword.toUpperCase(),
         eventCounter,
-        { kind: 'block', blockType: keyword, rowIndex: eventCounter },
+        { kind: 'block', blockType: keyword, rowIndex: eventCounter, title },
       )
       linkToTimeline(blockNodeId, 'thick')
       blockStack.push({ id: blockNodeId, type: keyword })
@@ -153,13 +198,17 @@ export function parseSequenceDiagram(text: string): ParseResult {
         nodes,
         title ? `${branchStart[1].toUpperCase()}: ${title}` : branchStart[1].toUpperCase(),
         eventCounter,
-        { kind: 'branch', branchType: branchStart[1].toLowerCase(), rowIndex: eventCounter },
+        { kind: 'branch', branchType: branchStart[1].toLowerCase(), rowIndex: eventCounter, title },
       )
       edges.push({
         id: `seq-branch-${currentBlock.id}-${branchNodeId}-${edges.length + 1}`,
         source: currentBlock.id,
         target: branchNodeId,
         style: 'dotted',
+        label: branchStart[1].toLowerCase() === 'else' ? 'else' : 'and',
+        meta: {
+          branchType: branchStart[1].toLowerCase(),
+        },
       })
       previousEventNodeId = branchNodeId
       continue

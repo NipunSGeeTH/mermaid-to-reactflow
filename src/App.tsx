@@ -73,7 +73,10 @@ const SAMPLE_SEQUENCE_NOTES = `sequenceDiagram
   participant U as User
   participant API as Backend API
   U->>API: Request chart
-  Note over U,API: Rendered as a shared note
+  Note over U,API
+    Rendered as a shared note
+    across multiple lines
+  end note
   API-->>U: Response with nodes
   Note right of API: Returned payload keeps the view in sync`
 

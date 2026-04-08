@@ -20,7 +20,7 @@ const SEQUENCE_HEADER_HEIGHT = 110
 const SEQUENCE_MESSAGE_GAP = 92
 const SEQUENCE_PARTICIPANT_WIDTH = 180
 const SEQUENCE_MESSAGE_HEIGHT = 62
-const SEQUENCE_NOTE_HEIGHT = 74
+const SEQUENCE_NOTE_HEIGHT = 92
 const SEQUENCE_NOTE_MIN_WIDTH = 180
 const SEQUENCE_NOTE_MAX_WIDTH = 300
 
@@ -30,6 +30,30 @@ type SequenceActivation = {
   depth: number
   openLabel: string
   closeLabel?: string
+}
+
+function getSequenceBlockPalette(blockType?: string) {
+  if (blockType === 'alt') {
+    return { accent: '#dc2626', accentSoft: '#fee2e2', border: '#991b1b', surface: '#fff1f2', edge: '#b91c1c' }
+  }
+
+  if (blockType === 'opt') {
+    return { accent: '#0891b2', accentSoft: '#cffafe', border: '#0e7490', surface: '#ecfeff', edge: '#155e75' }
+  }
+
+  if (blockType === 'loop') {
+    return { accent: '#7c3aed', accentSoft: '#ede9fe', border: '#6d28d9', surface: '#f5f3ff', edge: '#5b21b6' }
+  }
+
+  if (blockType === 'par') {
+    return { accent: '#ea580c', accentSoft: '#ffedd5', border: '#c2410c', surface: '#fff7ed', edge: '#9a3412' }
+  }
+
+  if (blockType === 'rect') {
+    return { accent: '#0f766e', accentSoft: '#ccfbf1', border: '#115e59', surface: '#f0fdfa', edge: '#134e4a' }
+  }
+
+  return { accent: '#475569', accentSoft: '#e2e8f0', border: '#334155', surface: '#f8fafc', edge: '#334155' }
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -54,6 +78,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
   const activationStacks = new Map<string, number[]>()
   const activationMap = new Map<string, SequenceActivation[]>()
+  const connectorEdges: Edge[] = []
 
   const ensureActivationList = (participantId: string) => {
     const existing = activationMap.get(participantId)
@@ -181,6 +206,24 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
             ? (anchorCenters[0] ?? anchorCenter) + 48
             : anchorCenter - width / 2
 
+      for (const anchorId of anchorIds) {
+        if (!anchorId) {
+          continue
+        }
+
+        connectorEdges.push({
+          id: `seq-note-${message.id}-${anchorId}-${connectorEdges.length + 1}`,
+          source: message.id,
+          target: anchorId,
+          style: {
+            strokeDasharray: '5 5',
+            strokeWidth: 1.6,
+          },
+          label: 'note',
+          className: 'sequence-note-edge',
+        })
+      }
+
       return {
         id: message.id,
         type: 'sequenceNoteNode',
@@ -189,8 +232,10 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           diagramType,
           placement,
           anchors: anchorIds,
-          anchorCenters,
-          diagramWidth,
+          anchorLabels: anchorIds.map((anchorId) => {
+            const participant = participants.find((candidate) => candidate.id === anchorId)
+            return participant?.label || anchorId
+          }),
         },
         position: {
           x: clamp(baseX, 0, Math.max(diagramWidth - width, 0)),
@@ -199,6 +244,46 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         style: {
           width,
           height: SEQUENCE_NOTE_HEIGHT,
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+        },
+      }
+    }
+
+    if (kind === 'block' || kind === 'branch') {
+      const blockType = String(meta.blockType || 'block')
+      const branchType = String(meta.branchType || '') as 'else' | 'and' | ''
+      const palette = getSequenceBlockPalette(blockType)
+      const blockWidth = Math.max(Math.abs(targetCenter - sourceCenter) + 100, kind === 'branch' ? 180 : 220)
+
+      return {
+        id: message.id,
+        type: 'sequenceMessageNode',
+        data: {
+          label: message.label,
+          diagramType,
+          kind,
+          blockType,
+          branchType,
+          rowIndex: meta.rowIndex || index + 1,
+          sourceIndex,
+          targetIndex,
+          sourceCenter,
+          targetCenter,
+          participantCenters,
+          participantCount: participants.length,
+          diagramWidth,
+          blockPalette: palette,
+          blockTitle: String(meta.title || message.label || '').trim(),
+        },
+        position: {
+          x: Math.max(Math.min(sourceCenter, targetCenter) - blockWidth / 2, 0),
+          y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP,
+        },
+        style: {
+          width: blockWidth,
+          height: SEQUENCE_MESSAGE_HEIGHT,
           background: 'transparent',
           border: 'none',
           padding: 0,
@@ -240,7 +325,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
   })
 
-  return { nodes: [...participantNodes, ...messageNodes], edges: [] }
+  return { nodes: [...participantNodes, ...messageNodes], edges: connectorEdges }
 }
 
 function getTopLevelChildren(nodes: ParsedNode[], parentId: string) {
