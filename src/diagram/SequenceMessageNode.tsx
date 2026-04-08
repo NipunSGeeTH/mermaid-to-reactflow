@@ -4,8 +4,9 @@ import { getDiagramTheme } from './diagramTheme'
 type SequenceMessageNodeData = {
   label: string
   diagramType: 'sequenceDiagram'
-  kind?: 'message' | 'block' | 'branch'
+  kind?: 'message' | 'block' | 'branch' | 'activationControl'
   direction?: string
+  autoIndex?: number
   blockType?: 'alt' | 'opt' | 'loop' | 'par' | 'rect'
   branchType?: 'else' | 'and' | ''
   rowIndex: number
@@ -28,6 +29,7 @@ type SequenceMessageNodeData = {
 
 export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>) {
   const theme = getDiagramTheme(data.diagramType)
+  const direction = String(data.direction || '')
   const left = Math.min(data.sourceCenter, data.targetCenter)
   const right = Math.max(data.sourceCenter, data.targetCenter)
   const centerY = 31
@@ -40,8 +42,17 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
     edge: theme.edge,
   }
   const isBlock = data.kind === 'block' || data.kind === 'branch'
+  const isActivationControl = data.kind === 'activationControl'
   const isSelfMessage = data.kind === 'message' && Math.abs(data.sourceCenter - data.targetCenter) < 1
-  const isReturn = String(data.direction || '').includes('--')
+  const isReturn = direction.includes('--')
+  const isTerminatingMessage = data.kind === 'message' && direction.includes('x')
+
+  const terminateMark = (x: number, y: number) => (
+    <g>
+      <line x1={x - 4} y1={y - 4} x2={x + 4} y2={y + 4} stroke={theme.edge} strokeWidth="2" />
+      <line x1={x - 4} y1={y + 4} x2={x + 4} y2={y - 4} stroke={theme.edge} strokeWidth="2" />
+    </g>
+  )
 
   return (
     <div
@@ -93,22 +104,43 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
         style={{ width: '100%', height: '100%', overflow: 'visible', position: 'relative', zIndex: 1 }}
       >
         <defs>
-          <marker id={`seq-arrow-${data.rowIndex}`} markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+          <marker id={`seq-arrow-end-${data.rowIndex}`} markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
+            <path d="M0,0 L7,3.5 L0,7 Z" fill={isBlock ? palette.edge : theme.edge} />
+          </marker>
+          <marker id={`seq-arrow-start-${data.rowIndex}`} markerWidth="8" markerHeight="8" refX="0.5" refY="3.5" orient="auto-start-reverse">
             <path d="M0,0 L7,3.5 L0,7 Z" fill={isBlock ? palette.edge : theme.edge} />
           </marker>
         </defs>
-        {isSelfMessage ? (
+        {isActivationControl ? (
+          <line x1={data.sourceCenter} y1={16} x2={data.sourceCenter} y2={46} stroke={theme.edge} strokeDasharray={String(data.direction || '') === 'deactivate' ? '4 4' : undefined} strokeWidth="2.2" />
+        ) : isSelfMessage ? (
           <path
             d={`M ${data.sourceCenter} ${centerY} C ${data.sourceCenter + 52} ${centerY}, ${data.sourceCenter + 52} ${centerY + 24}, ${data.sourceCenter} ${centerY + 24}`}
             fill="none"
             stroke={theme.edge}
             strokeWidth="2.4"
             strokeDasharray={isReturn ? '6 4' : undefined}
-            markerEnd={`url(#seq-arrow-${data.rowIndex})`}
+            markerEnd={!isTerminatingMessage ? `url(#seq-arrow-end-${data.rowIndex})` : undefined}
           />
         ) : (
-          <line x1={left} y1={centerY} x2={right} y2={centerY} stroke={isBlock ? palette.edge : theme.edge} strokeWidth={isBlock ? '3' : '2.4'} strokeDasharray={isReturn ? '6 4' : undefined} markerEnd={arrowRight ? `url(#seq-arrow-${data.rowIndex})` : undefined} />
+          <line
+            x1={left}
+            y1={centerY}
+            x2={right}
+            y2={centerY}
+            stroke={isBlock ? palette.edge : theme.edge}
+            strokeWidth={isBlock ? '3' : '2.4'}
+            strokeDasharray={isReturn ? '6 4' : undefined}
+            markerStart={!arrowRight && !isTerminatingMessage ? `url(#seq-arrow-start-${data.rowIndex})` : undefined}
+            markerEnd={arrowRight && !isTerminatingMessage ? `url(#seq-arrow-end-${data.rowIndex})` : undefined}
+          />
         )}
+        {isTerminatingMessage && !isSelfMessage
+          ? terminateMark(arrowRight ? right : left, centerY)
+          : null}
+        {isTerminatingMessage && isSelfMessage
+          ? terminateMark(data.sourceCenter, centerY + 24)
+          : null}
         {data.kind === 'branch' ? (
           <line x1={left} y1={centerY - 10} x2={right} y2={centerY - 10} stroke={palette.border} strokeDasharray="6 5" strokeWidth="1.2" opacity="0.65" />
         ) : null}
@@ -125,9 +157,16 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
           maxWidth: 280,
           padding: data.kind === 'message' ? '0.35rem 0.6rem' : '0.45rem 0.7rem',
           borderRadius: data.kind === 'message' ? 999 : data.kind === 'branch' ? 999 : 16,
-          background: data.kind === 'message' ? '#ffffff' : `linear-gradient(180deg, ${palette.accentSoft}, #ffffff)`,
-          border: `1px solid ${data.kind === 'message' ? theme.border : palette.border}`,
-          color: data.kind === 'message' ? theme.border : palette.border,
+          background:
+            isActivationControl
+              ? String(data.direction || '') === 'deactivate'
+                ? '#fee2e2'
+                : '#dcfce7'
+              : data.kind === 'message'
+                ? '#ffffff'
+                : `linear-gradient(180deg, ${palette.accentSoft}, #ffffff)`,
+          border: `1px solid ${isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#b91c1c' : '#166534') : data.kind === 'message' ? theme.border : palette.border}`,
+          color: isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#991b1b' : '#166534') : data.kind === 'message' ? theme.border : palette.border,
           fontSize: data.kind === 'message' ? '0.78rem' : '0.74rem',
           fontWeight: 800,
           textAlign: 'center',
@@ -140,6 +179,28 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
       >
         {data.label}
       </div>
+      {data.kind === 'message' && typeof data.autoIndex === 'number' ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: 8,
+            top: 8,
+            minWidth: 22,
+            padding: '0.1rem 0.32rem',
+            borderRadius: 999,
+            background: theme.accentSoft,
+            border: `1px solid ${theme.border}`,
+            color: theme.border,
+            fontSize: '0.62rem',
+            fontWeight: 900,
+            letterSpacing: '0.03em',
+            textAlign: 'center',
+            zIndex: 2,
+          }}
+        >
+          {data.autoIndex}
+        </div>
+      ) : null}
       {isBlock ? (
         <div
           style={{

@@ -79,6 +79,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
   const activationStacks = new Map<string, number[]>()
   const activationMap = new Map<string, SequenceActivation[]>()
   const connectorEdges: Edge[] = []
+  const hasExplicitActivationControl = messages.some((message) => String(message.meta?.kind || '') === 'activationControl')
 
   const ensureActivationList = (participantId: string) => {
     const existing = activationMap.get(participantId)
@@ -104,9 +105,48 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
   messages.forEach((message, index) => {
     const meta = message.meta || {}
+    const kind = String(meta.kind || 'message')
+    const rowTop = SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP
+
+    if (kind === 'activationControl') {
+      const participantId = String(meta.participant || '')
+      if (!participantId) {
+        return
+      }
+
+      const action = String(meta.activationAction || '')
+      if (action === 'activate') {
+        const stack = ensureActivationStack(participantId)
+        const list = ensureActivationList(participantId)
+        list.push({
+          top: rowTop + 18,
+          height: 0,
+          depth: stack.length,
+          openLabel: 'activate',
+        })
+        stack.push(list.length - 1)
+      } else if (action === 'deactivate') {
+        const stack = activationStacks.get(participantId)
+        const list = activationMap.get(participantId)
+        if (!stack || !list || stack.length === 0) {
+          return
+        }
+
+        const activationIndex = stack.pop()!
+        const activation = list[activationIndex]
+        activation.height = Math.max(rowTop + 42 - activation.top, 20)
+        activation.closeLabel = 'deactivate'
+      }
+
+      return
+    }
+
+    if (hasExplicitActivationControl || kind !== 'message') {
+      return
+    }
+
     const source = String(meta.source || '')
     const target = String(meta.target || '')
-    const rowTop = SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP
     const isReturn = String(meta.direction || '').includes('--')
 
     if (!source || !target) {
@@ -291,6 +331,43 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       }
     }
 
+    if (kind === 'activationControl') {
+      const participantId = String(meta.participant || '')
+      const participantIndex = Math.max(0, participants.findIndex((participant) => participant.id === participantId))
+      const center = participantCenters[participantIndex] ?? participantCenters[0] ?? SEQUENCE_LEFT_MARGIN
+      const chipWidth = 200
+
+      return {
+        id: message.id,
+        type: 'sequenceMessageNode',
+        data: {
+          label: message.label,
+          diagramType,
+          kind,
+          direction: String(meta.activationAction || ''),
+          rowIndex: meta.rowIndex || index + 1,
+          sourceIndex: participantIndex,
+          targetIndex: participantIndex,
+          sourceCenter: center,
+          targetCenter: center,
+          participantCenters,
+          participantCount: participants.length,
+          diagramWidth,
+        },
+        position: {
+          x: Math.max(center - chipWidth / 2, 0),
+          y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP,
+        },
+        style: {
+          width: chipWidth,
+          height: SEQUENCE_MESSAGE_HEIGHT,
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+        },
+      }
+    }
+
     const left = Math.min(sourceCenter, targetCenter) - 50
     const width = Math.max(Math.abs(targetCenter - sourceCenter) + 100, 180)
 
@@ -303,6 +380,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         role: message.role,
         kind: meta.kind || 'message',
         direction: String(meta.direction || ''),
+        autoIndex: typeof meta.autoIndex === 'number' ? meta.autoIndex : undefined,
         rowIndex: meta.rowIndex || index + 1,
         sourceIndex: sourceIndex < 0 ? 0 : sourceIndex,
         targetIndex: targetIndex < 0 ? 0 : targetIndex,

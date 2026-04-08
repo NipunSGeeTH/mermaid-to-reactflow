@@ -1,0 +1,8 @@
+sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  U->>API: Request chart
+  activate API
+  API->>API: Validate cache
+  deactivate API
+  API-->>U: Response with nodes

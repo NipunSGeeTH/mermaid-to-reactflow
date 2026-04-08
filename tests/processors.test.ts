@@ -64,6 +64,52 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses explicit activate/deactivate controls', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-activate.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'activationControl' && node.meta?.activationAction === 'activate')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'activationControl' && node.meta?.activationAction === 'deactivate')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
+  it('parses terminating sequence operators', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-terminate.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'message' && node.meta?.direction === '-x')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'message' && node.meta?.direction === '--x')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
+  it('parses sequence autonumber and assigns message indices', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-autonumber.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const autoIndices = parsed.data.nodes
+      .filter((node) => node.meta?.kind === 'message')
+      .map((node) => Number(node.meta?.autoIndex))
+      .filter((value) => Number.isFinite(value))
+
+    expect(autoIndices.length).toBeGreaterThanOrEqual(3)
+    expect(autoIndices[0]).toBe(1)
+    expect(autoIndices[1]).toBe(2)
+    expect(autoIndices[2]).toBe(3)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('emits warnings for malformed control blocks', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
 

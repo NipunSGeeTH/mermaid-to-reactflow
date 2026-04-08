@@ -1,0 +1,7 @@
+sequenceDiagram
+  autonumber
+  participant U as User
+  participant API as Backend API
+  U->>API: Request chart
+  API-->>U: Response with nodes
+  U-x API: Cancel stale request

@@ -97,12 +97,26 @@ function parseNoteStatement(line: string) {
   }
 }
 
+function parseActivationControl(line: string) {
+  const match = line.match(/^(activate|deactivate)\s+([^\s]+)(?:\s+.*)?$/i)
+  if (!match) {
+    return null
+  }
+
+  return {
+    action: match[1].toLowerCase() as 'activate' | 'deactivate',
+    participant: getId(match[2]),
+  }
+}
+
 export function parseSequenceDiagram(text: string): ParseResult {
   const lines = text.replace(/\r/g, '').split('\n')
   const nodes = new Map<string, ParsedNode>()
   const edges: ParsedEdge[] = []
   const warnings: string[] = []
   const blockStack: BlockStackEntry[] = []
+  let autoNumberEnabled = false
+  let autoNumberCounter = 0
   let activeNote: ActiveNote | null = null
   let eventCounter = 0
   let previousEventNodeId: string | null = null
@@ -142,7 +156,12 @@ export function parseSequenceDiagram(text: string): ParseResult {
       continue
     }
 
-    if (/^sequenceDiagram\b/i.test(line) || /^autonumber\b/i.test(line)) {
+    if (/^sequenceDiagram\b/i.test(line)) {
+      continue
+    }
+
+    if (/^autonumber\b/i.test(line)) {
+      autoNumberEnabled = true
       continue
     }
 
@@ -165,6 +184,25 @@ export function parseSequenceDiagram(text: string): ParseResult {
           lines: [],
         }
       }
+      continue
+    }
+
+    const activationControl = parseActivationControl(line)
+    if (activationControl) {
+      addNode(nodes, activationControl.participant)
+      eventCounter += 1
+      const controlNodeId = createEventNode(
+        nodes,
+        `${activationControl.action.toUpperCase()}: ${activationControl.participant}`,
+        eventCounter,
+        {
+          kind: 'activationControl',
+          activationAction: activationControl.action,
+          participant: activationControl.participant,
+          rowIndex: eventCounter,
+        },
+      )
+      linkToTimeline(controlNodeId, 'dotted')
       continue
     }
 
@@ -262,6 +300,9 @@ export function parseSequenceDiagram(text: string): ParseResult {
     addNode(nodes, target)
 
     eventCounter += 1
+    if (autoNumberEnabled) {
+      autoNumberCounter += 1
+    }
     const summary = label ? `${source} ${op.op} ${target}: ${label}` : `${source} ${op.op} ${target}`
     const messageNodeId = createEventNode(nodes, summary, eventCounter, {
       kind: 'message',
@@ -270,6 +311,7 @@ export function parseSequenceDiagram(text: string): ParseResult {
       target,
       direction: op.op,
       label: label || '',
+      autoIndex: autoNumberEnabled ? autoNumberCounter : undefined,
     })
     linkToTimeline(messageNodeId, 'dotted')
 
