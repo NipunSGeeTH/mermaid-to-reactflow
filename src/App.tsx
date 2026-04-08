@@ -33,6 +33,12 @@ const nodeTypes = {
   entityNode: EntityNode,
 }
 
+type WarningGroup = {
+  key: string
+  title: string
+  warnings: string[]
+}
+
 function getLegendItems(diagramType: string) {
   if (diagramType === 'flowchart') {
     return ['Node cards', 'Directed edges', 'Direction controls']
@@ -115,6 +121,49 @@ function setHeaderDirection(source: string, direction: 'TB' | 'LR' | 'RL' | 'BT'
   return [`flowchart ${direction}`, source].join('\n')
 }
 
+function warningGroupForText(warning: string): { key: string; title: string } {
+  const normalized = warning.toLowerCase()
+
+  if (normalized.includes('unsupported')) {
+    return { key: 'unsupported', title: 'Unsupported Syntax' }
+  }
+
+  if (normalized.includes('malformed')) {
+    return { key: 'malformed', title: 'Malformed Statements' }
+  }
+
+  if (normalized.includes('unexpected')) {
+    return { key: 'misplaced', title: 'Misplaced Controls' }
+  }
+
+  if (normalized.includes('unclosed') || normalized.includes('unmatched')) {
+    return { key: 'balance', title: 'Block Balance' }
+  }
+
+  return { key: 'other', title: 'Other Warnings' }
+}
+
+function groupWarnings(warnings: string[]): WarningGroup[] {
+  const grouped = new Map<string, WarningGroup>()
+
+  for (const warning of warnings) {
+    const group = warningGroupForText(warning)
+    const existing = grouped.get(group.key)
+    if (existing) {
+      existing.warnings.push(warning)
+      continue
+    }
+
+    grouped.set(group.key, {
+      key: group.key,
+      title: group.title,
+      warnings: [warning],
+    })
+  }
+
+  return Array.from(grouped.values())
+}
+
 function App() {
   const [source, setSource] = useState(SAMPLE)
   const [lastGoodResult, setLastGoodResult] = useState<PipelineResult>(() =>
@@ -131,6 +180,7 @@ function App() {
 
   const activeResult = result.error ? lastGoodResult : result
   const theme = getDiagramTheme(activeResult.diagramType)
+  const groupedWarnings = useMemo(() => groupWarnings(result.warnings), [result.warnings])
   const [nodes, setNodes, onNodesChange] = useNodesState(activeResult.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(activeResult.edges)
 
@@ -207,12 +257,21 @@ function App() {
 
           {result.error ? <p className="error-text">{result.error}</p> : null}
 
-          {result.warnings.length > 0 ? (
-            <ul className="warning-list">
-              {result.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
+          {groupedWarnings.length > 0 ? (
+            <div className="warning-panel">
+              {groupedWarnings.map((group) => (
+                <section key={group.key} className="warning-group">
+                  <h3>
+                    {group.title} <span>{group.warnings.length}</span>
+                  </h3>
+                  <ul className="warning-list">
+                    {group.warnings.map((warning) => (
+                      <li key={`${group.key}-${warning}`}>{warning}</li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           ) : null}
         </div>
 

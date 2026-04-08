@@ -164,6 +164,25 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses a sequence kitchen sink fixture', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-kitchen-sink.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.autoIndex === 1)).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'note')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'block' && node.meta?.blockType === 'critical')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'branch' && node.meta?.branchType === 'option')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'activationControl' && node.meta?.activationAction === 'activate')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'participantLifecycle' && node.meta?.lifecycleAction === 'create')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'participantLifecycle' && node.meta?.lifecycleAction === 'destroy')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.direction === '-x')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('emits warnings for malformed control blocks', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
 

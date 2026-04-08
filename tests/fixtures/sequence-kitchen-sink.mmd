@@ -1,0 +1,28 @@
+sequenceDiagram
+  autonumber
+  box Client Side
+    participant U as User
+    participant UI as Frontend
+  end
+  box Server Side
+    create participant W as Worker
+    participant API as Backend API
+  end
+  U->>UI: Open editor
+  UI->>API: Request diagram
+  activate API
+  critical transaction guard
+    API->>API: Validate cache
+    option fallback route
+      UI->>API: Retry fallback
+  end
+  Note over UI,API
+    Sequence kitchen sink
+    includes many constructs
+  end note
+  break emergency stop
+    U-x W: Abort worker
+  end
+  deactivate API
+  destroy W
+  API-->>UI: Return layout

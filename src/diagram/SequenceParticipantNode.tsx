@@ -1,5 +1,6 @@
 import { Handle, Position, type NodeProps } from 'reactflow'
 import { getDiagramTheme } from './diagramTheme'
+import { getParticipantLifelineBounds, type SequenceLifecycleMarker } from './sequenceParticipantLifeline'
 
 type SequenceParticipantNodeData = {
   label: string
@@ -9,10 +10,7 @@ type SequenceParticipantNodeData = {
   participantCount: number
   centerX: number
   diagramHeight: number
-  lifecycleMarkers: Array<{
-    top: number
-    action: 'create' | 'destroy'
-  }>
+  lifecycleMarkers: SequenceLifecycleMarker[]
   activations: Array<{
     top: number
     height: number
@@ -21,6 +19,8 @@ type SequenceParticipantNodeData = {
     closeLabel?: string
   }>
 }
+
+// Removed non-component export
 
 function hexToRgb(hex: string) {
   const normalized = hex.replace('#', '')
@@ -53,19 +53,7 @@ function mixHexColors(base: string, target: string, amount: number) {
 
 export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantNodeData>) {
   const theme = getDiagramTheme(data.diagramType)
-  const headerBottom = 84
-  const firstCreate = data.lifecycleMarkers
-    .filter((marker) => marker.action === 'create')
-    .map((marker) => marker.top)
-    .sort((left, right) => left - right)[0]
-  const firstDestroy = data.lifecycleMarkers
-    .filter((marker) => marker.action === 'destroy')
-    .map((marker) => marker.top)
-    .sort((left, right) => left - right)[0]
-
-  const lifelineTop = Math.max(headerBottom, firstCreate ?? headerBottom)
-  const lifelineBottom = Math.min(data.diagramHeight, firstDestroy ?? data.diagramHeight)
-  const lifelineVisible = lifelineBottom > lifelineTop
+  const lifeline = getParticipantLifelineBounds(data.diagramHeight, data.lifecycleMarkers)
   const hasGroup = Boolean(data.groupLabel)
 
   return (
@@ -275,12 +263,12 @@ export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantN
         style={{
           position: 'absolute',
           left: '50%',
-          top: lifelineTop,
-          bottom: Math.max(0, data.diagramHeight - lifelineBottom),
+          top: lifeline.top,
+          bottom: Math.max(0, data.diagramHeight - lifeline.bottom),
           width: 0,
           borderLeft: `2px dashed ${theme.edge}`,
           transform: 'translateX(-1px)',
-          opacity: lifelineVisible ? 0.68 : 0,
+          opacity: lifeline.visible ? 0.68 : 0,
         }}
       />
       <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />

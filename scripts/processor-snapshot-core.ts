@@ -23,6 +23,7 @@ export type SnapshotEntry = {
 const TARGETS: Array<{ fixture: string; parser: ParserName }> = [
   { fixture: 'sequence.mmd', parser: 'sequence' },
   { fixture: 'sequence-advanced.mmd', parser: 'sequence' },
+  { fixture: 'sequence-kitchen-sink.mmd', parser: 'sequence' },
   { fixture: 'sequence-malformed.mmd', parser: 'sequence' },
   { fixture: 'state.mmd', parser: 'state' },
   { fixture: 'state-nested.mmd', parser: 'state' },

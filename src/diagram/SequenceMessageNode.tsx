@@ -105,6 +105,21 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
                     : `linear-gradient(180deg, ${palette.border}, ${palette.accentSoft})`,
             }}
           />
+          {data.kind === 'branch' && data.branchType === 'option' ? (
+            <div
+              style={{
+                position: 'absolute',
+                left: 14,
+                right: 8,
+                top: 10,
+                bottom: 10,
+                borderRadius: 10,
+                border: `1px dashed ${palette.border}`,
+                background: `linear-gradient(180deg, ${palette.accentSoft}, rgba(255, 255, 255, 0.85))`,
+                boxShadow: `inset 0 0 0 1px ${palette.surface}`,
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
       <svg
