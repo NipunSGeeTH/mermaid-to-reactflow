@@ -14,6 +14,7 @@ import { ClassNode } from './diagram/ClassNode'
 import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
 import { SequenceMessageNode } from './diagram/SequenceMessageNode'
+import { SequenceNoteNode } from './diagram/SequenceNoteNode'
 import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
@@ -25,6 +26,7 @@ const nodeTypes = {
   diagramNode: DiagramNode,
   sequenceParticipantNode: SequenceParticipantNode,
   sequenceMessageNode: SequenceMessageNode,
+  sequenceNoteNode: SequenceNoteNode,
   stateNode: StateNode,
   stateGroupNode: StateGroupNode,
   classNode: ClassNode,
@@ -37,7 +39,7 @@ function getLegendItems(diagramType: string) {
   }
 
   if (diagramType === 'sequenceDiagram') {
-    return ['Participants', 'Timeline events', 'Message flow']
+    return ['Participants', 'Timeline events', 'Message flow', 'Notes']
   }
 
   if (diagramType === 'stateDiagram') {
@@ -66,6 +68,14 @@ const SAMPLE_SEQUENCE = `sequenceDiagram
   participant API as Backend API
   U->>API: Request chart
   API-->>U: Response with nodes`
+
+const SAMPLE_SEQUENCE_NOTES = `sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  U->>API: Request chart
+  Note over U,API: Rendered as a shared note
+  API-->>U: Response with nodes
+  Note right of API: Returned payload keeps the view in sync`
 
 const SAMPLE_STATE = `stateDiagram-v2
   [*] --> Idle
@@ -170,6 +180,9 @@ function App() {
               </button>
               <button type="button" onClick={() => setSource(SAMPLE_SEQUENCE)}>
                 Sequence sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_SEQUENCE_NOTES)}>
+                Sequence notes
               </button>
               <button type="button" onClick={() => setSource(SAMPLE_STATE)}>
                 State sample

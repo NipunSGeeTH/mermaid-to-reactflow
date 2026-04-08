@@ -25,6 +25,20 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses sequence notes and keeps them in the timeline', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-notes.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'note')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.placement === 'over')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.placement === 'right of')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('emits warnings for malformed control blocks', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
 

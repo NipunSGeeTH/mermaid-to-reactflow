@@ -60,6 +60,22 @@ function createEventNode(
   return id
 }
 
+function parseNoteStatement(line: string) {
+  const match = line.match(/^note\s+(over|right of|left of)\s+(.+?)\s*:\s*(.+)$/i)
+  if (!match) {
+    return null
+  }
+
+  return {
+    placement: match[1].toLowerCase() as 'over' | 'right of' | 'left of',
+    anchors: match[2]
+      .split(',')
+      .map((part) => getId(part))
+      .filter(Boolean),
+    text: match[3].trim(),
+  }
+}
+
 export function parseSequenceDiagram(text: string): ParseResult {
   const lines = text.replace(/\r/g, '').split('\n')
   const nodes = new Map<string, ParsedNode>()
@@ -91,6 +107,19 @@ export function parseSequenceDiagram(text: string): ParseResult {
     }
 
     if (/^sequenceDiagram\b/i.test(line) || /^autonumber\b/i.test(line)) {
+      continue
+    }
+
+    const note = parseNoteStatement(line)
+    if (note) {
+      eventCounter += 1
+      const noteNodeId = createEventNode(nodes, note.text, eventCounter, {
+        kind: 'note',
+        placement: note.placement,
+        anchors: note.anchors.join(','),
+        rowIndex: eventCounter,
+      })
+      linkToTimeline(noteNodeId, 'dotted')
       continue
     }
 

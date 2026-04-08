@@ -20,16 +20,108 @@ const SEQUENCE_HEADER_HEIGHT = 110
 const SEQUENCE_MESSAGE_GAP = 92
 const SEQUENCE_PARTICIPANT_WIDTH = 180
 const SEQUENCE_MESSAGE_HEIGHT = 62
+const SEQUENCE_NOTE_HEIGHT = 74
+const SEQUENCE_NOTE_MIN_WIDTH = 180
+const SEQUENCE_NOTE_MAX_WIDTH = 300
+
+type SequenceActivation = {
+  top: number
+  height: number
+  depth: number
+  openLabel: string
+  closeLabel?: string
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
+function getSequenceNoteWidth(label: string) {
+  return clamp(label.length * 7 + 72, SEQUENCE_NOTE_MIN_WIDTH, SEQUENCE_NOTE_MAX_WIDTH)
+}
 
 function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType): LayoutResult {
   const participants = parsed.nodes.filter((node) => node.role === 'participant')
-  const messages = parsed.nodes.filter((node) => node.role === 'event')
+  const messages = parsed.nodes
+    .filter((node) => node.role === 'event')
+    .sort((left, right) => Number(left.meta?.rowIndex || 0) - Number(right.meta?.rowIndex || 0))
   const participantCenters = participants.map((_, index) => SEQUENCE_LEFT_MARGIN + index * SEQUENCE_PARTICIPANT_GAP)
   const diagramWidth = Math.max(
     SEQUENCE_LEFT_MARGIN * 2 + Math.max(participantCenters.at(-1) || 0, 0) + 80,
     420,
   )
   const diagramHeight = SEQUENCE_HEADER_HEIGHT + messages.length * SEQUENCE_MESSAGE_GAP + 120
+
+  const activationStacks = new Map<string, number[]>()
+  const activationMap = new Map<string, SequenceActivation[]>()
+
+  const ensureActivationList = (participantId: string) => {
+    const existing = activationMap.get(participantId)
+    if (existing) {
+      return existing
+    }
+
+    const next = [] as SequenceActivation[]
+    activationMap.set(participantId, next)
+    return next
+  }
+
+  const ensureActivationStack = (participantId: string) => {
+    const existing = activationStacks.get(participantId)
+    if (existing) {
+      return existing
+    }
+
+    const next: number[] = []
+    activationStacks.set(participantId, next)
+    return next
+  }
+
+  messages.forEach((message, index) => {
+    const meta = message.meta || {}
+    const source = String(meta.source || '')
+    const target = String(meta.target || '')
+    const rowTop = SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP
+    const isReturn = String(meta.direction || '').includes('--')
+
+    if (!source || !target) {
+      return
+    }
+
+    if (!isReturn) {
+      const stack = ensureActivationStack(target)
+      const list = ensureActivationList(target)
+      list.push({
+        top: rowTop + 18,
+        height: 0,
+        depth: stack.length,
+        openLabel: message.label || `${source} -> ${target}`,
+      })
+      stack.push(list.length - 1)
+      return
+    }
+
+    const stack = activationStacks.get(source)
+    const list = activationMap.get(source)
+    if (!stack || !list || stack.length === 0) {
+      return
+    }
+
+    const activationIndex = stack.pop()!
+    const activation = list[activationIndex]
+    activation.height = Math.max(rowTop + 42 - activation.top, 20)
+    activation.closeLabel = message.label || 'return'
+  })
+
+  for (const activationList of activationMap.values()) {
+    for (const activation of activationList) {
+      if (activation.height > 0) {
+        continue
+      }
+
+      activation.height = Math.max(diagramHeight - 18 - activation.top, 20)
+    }
+  }
 
   const participantNodes: Node[] = participants.map((participant, index) => ({
     id: participant.id,
@@ -43,6 +135,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       centerX: participantCenters[index],
       diagramWidth,
       diagramHeight,
+      activations: activationMap.get(participant.id) || [],
     },
     position: {
       x: participantCenters[index] - SEQUENCE_PARTICIPANT_WIDTH / 2,
@@ -59,10 +152,60 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
   const messageNodes: Node[] = messages.map((message, index) => {
     const meta = message.meta || {}
+    const kind = String(meta.kind || 'message')
     const sourceIndex = Math.max(0, participants.findIndex((participant) => participant.id === meta.source))
     const targetIndex = Math.max(0, participants.findIndex((participant) => participant.id === meta.target))
     const sourceCenter = participantCenters[sourceIndex] ?? participantCenters[0] ?? SEQUENCE_LEFT_MARGIN
     const targetCenter = participantCenters[targetIndex] ?? participantCenters.at(-1) ?? SEQUENCE_LEFT_MARGIN
+
+    if (kind === 'note') {
+      const placement = String(meta.placement || 'over') as 'over' | 'left of' | 'right of'
+      const anchorIds = String(meta.anchors || '')
+        .split(',')
+        .map((anchor) => anchor.trim())
+        .filter(Boolean)
+      const anchorCenters = anchorIds
+        .map((anchorId) => {
+          const participantIndex = participants.findIndex((participant) => participant.id === anchorId)
+          return participantIndex >= 0 ? participantCenters[participantIndex] : null
+        })
+        .filter((center): center is number => typeof center === 'number')
+      const width = getSequenceNoteWidth(message.label)
+      const anchorCenter = anchorCenters.length > 0
+        ? anchorCenters.reduce((total, center) => total + center, 0) / anchorCenters.length
+        : sourceCenter
+      const baseX =
+        placement === 'left of'
+          ? (anchorCenters[0] ?? anchorCenter) - width - 48
+          : placement === 'right of'
+            ? (anchorCenters[0] ?? anchorCenter) + 48
+            : anchorCenter - width / 2
+
+      return {
+        id: message.id,
+        type: 'sequenceNoteNode',
+        data: {
+          label: message.label,
+          diagramType,
+          placement,
+          anchors: anchorIds,
+          anchorCenters,
+          diagramWidth,
+        },
+        position: {
+          x: clamp(baseX, 0, Math.max(diagramWidth - width, 0)),
+          y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP - 2,
+        },
+        style: {
+          width,
+          height: SEQUENCE_NOTE_HEIGHT,
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+        },
+      }
+    }
+
     const left = Math.min(sourceCenter, targetCenter) - 50
     const width = Math.max(Math.abs(targetCenter - sourceCenter) + 100, 180)
 
