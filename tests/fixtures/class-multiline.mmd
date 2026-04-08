@@ -1,0 +1,20 @@
+classDiagram
+  class Animal {
+    +name: String
+    +age: Int
+    +eat()
+    +sleep(hours: Int)
+  }
+  class Dog {
+    +breed: String
+    +bark()
+    +fetch(toy: String)
+  }
+  class Owner {
+    +id: String
+    +name: String
+    +adopt(animal: Animal)
+  }
+  Animal <|-- Dog
+  Owner "1" --> "many" Dog : owns
+  Dog ..> Animal : references

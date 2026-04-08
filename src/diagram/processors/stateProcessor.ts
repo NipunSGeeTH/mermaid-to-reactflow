@@ -20,7 +20,7 @@ function scopedStateId(raw: string, scopeStack: string[]) {
   return scopeStack.length > 0 ? `${scopeStack.join('__')}__${normalized}` : normalized
 }
 
-function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
+function addNode(map: Map<string, ParsedNode>, id: string, label?: string, parentId?: string) {
   if (!id) {
     return
   }
@@ -31,6 +31,22 @@ function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
     label: label || existing?.label || id,
     shape: id === 'start_end' ? 'circle' : 'round',
     role: 'state',
+    parentId: parentId || existing?.parentId,
+  })
+}
+
+function addGroupNode(map: Map<string, ParsedNode>, id: string, label: string, parentId?: string) {
+  if (!id) {
+    return
+  }
+
+  const existing = map.get(id)
+  map.set(id, {
+    id,
+    label: label || existing?.label || id,
+    shape: 'round',
+    role: 'stateGroup',
+    parentId: parentId || existing?.parentId,
   })
 }
 
@@ -65,8 +81,9 @@ export function parseStateDiagram(text: string): ParseResult {
     if (blockOpen) {
       const label = blockOpen[2]?.trim() || blockOpen[1]
       const stateId = scopedStateId(blockOpen[1], scopeStack)
-      addNode(nodes, stateId, label)
-      scopeStack.push(normalizeStateName(blockOpen[1]))
+      const parentId = scopeStack.length > 0 ? scopeStack[scopeStack.length - 1] : undefined
+      addGroupNode(nodes, stateId, label, parentId)
+      scopeStack.push(stateId)
       continue
     }
 
@@ -75,7 +92,7 @@ export function parseStateDiagram(text: string): ParseResult {
       if (blockMatch) {
         const id = scopedStateId(blockMatch[1], scopeStack)
         const label = blockMatch[2]?.trim() || blockMatch[1]
-        addNode(nodes, id, label)
+        addNode(nodes, id, label, scopeStack.length > 0 ? scopeStack[scopeStack.length - 1] : undefined)
       }
       continue
     }
@@ -99,8 +116,9 @@ export function parseStateDiagram(text: string): ParseResult {
       continue
     }
 
-    addNode(nodes, source, source.startsWith('start_end__') ? '[*]' : undefined)
-    addNode(nodes, target, target.startsWith('start_end__') ? '[*]' : undefined)
+    const parentId = scopeStack.length > 0 ? scopeStack[scopeStack.length - 1] : undefined
+    addNode(nodes, source, source.startsWith('start_end__') ? '[*]' : undefined, parentId)
+    addNode(nodes, target, target.startsWith('start_end__') ? '[*]' : undefined, parentId)
 
     edges.push({
       id: `state-${source}-${target}-${edges.length + 1}`,

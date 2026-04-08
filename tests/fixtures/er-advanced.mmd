@@ -1,0 +1,24 @@
+erDiagram
+  CUSTOMER {
+    int id PK
+    string name
+    string email
+  }
+  ORDER {
+    int id PK
+    date created_at
+    decimal total
+  }
+  ORDER_ITEM {
+    int id PK
+    int quantity
+    decimal price
+  }
+  PRODUCT {
+    int id PK
+    string sku
+    string title
+  }
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_ITEM : contains
+  PRODUCT ||..o{ ORDER_ITEM : appears_in

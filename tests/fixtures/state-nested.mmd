@@ -1,0 +1,16 @@
+stateDiagram-v2
+  [*] --> Idle
+  state Processing {
+    [*] --> Queue
+    state Validate {
+      [*] --> Ready
+      Ready --> Checking
+      Checking --> Valid
+    }
+    Queue --> Validate
+    Validate --> Running
+    Running --> Done
+  }
+  Idle --> Processing
+  Processing --> Finished
+  Finished --> [*]

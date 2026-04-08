@@ -1,0 +1,22 @@
+sequenceDiagram
+  participant U as User
+  participant UI as Frontend
+  participant API as Backend API
+  alt authenticated request
+    U->>UI: Open graph editor
+    UI->>API: Request diagram
+    API-->>UI: Return nodes
+  else guest flow
+    U->>UI: View sample
+    opt refresh preview
+      UI->>API: Fetch latest preview
+    end
+  end
+  par render lane
+    UI->>API: Parse input
+  and sync lane
+    API-->>UI: Layout result
+  end
+  loop retry flow
+    UI->>API: Retry parsing
+  end

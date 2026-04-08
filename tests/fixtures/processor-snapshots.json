@@ -50,6 +50,67 @@
     "warnings": []
   },
   {
+    "fixture": "sequence-advanced.mmd",
+    "parser": "sequence",
+    "direction": "LR",
+    "nodeCount": 17,
+    "edgeCount": 21,
+    "warningCount": 0,
+    "nodeIds": [
+      "API",
+      "U",
+      "UI",
+      "event_1",
+      "event_10",
+      "event_11",
+      "event_12",
+      "event_13",
+      "event_14",
+      "event_2",
+      "event_3",
+      "event_4",
+      "event_5",
+      "event_6",
+      "event_7",
+      "event_8",
+      "event_9"
+    ],
+    "edgeLabels": [
+      "Fetch latest preview",
+      "Layout result",
+      "Open graph editor",
+      "Parse input",
+      "Request diagram",
+      "Retry parsing",
+      "Return nodes",
+      "View sample"
+    ],
+    "edgeSummaries": [
+      "API->UI:Layout result",
+      "API->UI:Return nodes",
+      "U->UI:Open graph editor",
+      "U->UI:View sample",
+      "UI->API:Fetch latest preview",
+      "UI->API:Parse input",
+      "UI->API:Request diagram",
+      "UI->API:Retry parsing",
+      "event_1->event_2",
+      "event_1->event_5",
+      "event_1->event_9",
+      "event_11->event_12",
+      "event_13->event_14",
+      "event_2->event_3",
+      "event_3->event_4",
+      "event_5->event_6",
+      "event_6->event_7",
+      "event_7->event_8",
+      "event_9->event_10",
+      "event_9->event_11",
+      "event_9->event_13"
+    ],
+    "warnings": []
+  },
+  {
     "fixture": "sequence-malformed.mmd",
     "parser": "sequence",
     "direction": "LR",
@@ -104,6 +165,44 @@
     "warnings": []
   },
   {
+    "fixture": "state-nested.mmd",
+    "parser": "state",
+    "direction": "TB",
+    "nodeCount": 13,
+    "edgeCount": 11,
+    "warningCount": 0,
+    "nodeIds": [
+      "Finished",
+      "Idle",
+      "Processing",
+      "Processing__Done",
+      "Processing__Processing__Validate__Checking",
+      "Processing__Processing__Validate__Ready",
+      "Processing__Processing__Validate__Valid",
+      "Processing__Queue",
+      "Processing__Running",
+      "Processing__Validate",
+      "start_end__Processing",
+      "start_end__Processing__Processing__Validate",
+      "start_end__root"
+    ],
+    "edgeLabels": [],
+    "edgeSummaries": [
+      "Finished->start_end__root",
+      "Idle->Processing",
+      "Processing->Finished",
+      "Processing__Processing__Validate__Checking->Processing__Processing__Validate__Valid",
+      "Processing__Processing__Validate__Ready->Processing__Processing__Validate__Checking",
+      "Processing__Queue->Processing__Validate",
+      "Processing__Running->Processing__Done",
+      "Processing__Validate->Processing__Running",
+      "start_end__Processing->Processing__Queue",
+      "start_end__Processing__Processing__Validate->Processing__Processing__Validate__Ready",
+      "start_end__root->Idle"
+    ],
+    "warnings": []
+  },
+  {
     "fixture": "state-malformed.mmd",
     "parser": "state",
     "direction": "TB",
@@ -149,6 +248,29 @@
     "warnings": []
   },
   {
+    "fixture": "class-multiline.mmd",
+    "parser": "class",
+    "direction": "LR",
+    "nodeCount": 3,
+    "edgeCount": 3,
+    "warningCount": 0,
+    "nodeIds": [
+      "Animal",
+      "Dog",
+      "Owner"
+    ],
+    "edgeLabels": [
+      "owns",
+      "references"
+    ],
+    "edgeSummaries": [
+      "Animal->Dog",
+      "Dog->Animal:references",
+      "Owner->Dog:owns"
+    ],
+    "warnings": []
+  },
+  {
     "fixture": "class-malformed.mmd",
     "parser": "class",
     "direction": "LR",
@@ -168,6 +290,31 @@
   },
   {
     "fixture": "er.mmd",
+    "parser": "er",
+    "direction": "LR",
+    "nodeCount": 4,
+    "edgeCount": 3,
+    "warningCount": 0,
+    "nodeIds": [
+      "CUSTOMER",
+      "ORDER",
+      "ORDER_ITEM",
+      "PRODUCT"
+    ],
+    "edgeLabels": [
+      "appears_in",
+      "contains",
+      "places"
+    ],
+    "edgeSummaries": [
+      "CUSTOMER->ORDER:places",
+      "ORDER->ORDER_ITEM:contains",
+      "PRODUCT->ORDER_ITEM:appears_in"
+    ],
+    "warnings": []
+  },
+  {
+    "fixture": "er-advanced.mmd",
     "parser": "er",
     "direction": "LR",
     "nodeCount": 4,

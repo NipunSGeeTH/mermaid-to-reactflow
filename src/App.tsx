@@ -14,6 +14,7 @@ import { ClassNode } from './diagram/ClassNode'
 import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
 import { SequenceLaneNode } from './diagram/SequenceLaneNode'
+import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
 import { getDiagramTheme } from './diagram/diagramTheme'
@@ -24,8 +25,33 @@ const nodeTypes = {
   sequenceLaneNode: SequenceLaneNode,
   sequenceEventNode: SequenceLaneNode,
   stateNode: StateNode,
+  stateGroupNode: StateGroupNode,
   classNode: ClassNode,
   entityNode: EntityNode,
+}
+
+function getLegendItems(diagramType: string) {
+  if (diagramType === 'flowchart') {
+    return ['Node cards', 'Directed edges', 'Direction controls']
+  }
+
+  if (diagramType === 'sequenceDiagram') {
+    return ['Participants', 'Timeline events', 'Message flow']
+  }
+
+  if (diagramType === 'stateDiagram') {
+    return ['Nested groups', 'State cards', 'Start/end markers']
+  }
+
+  if (diagramType === 'classDiagram') {
+    return ['Compartments', 'Attributes', 'Methods']
+  }
+
+  if (diagramType === 'erDiagram') {
+    return ['Entity tables', 'Fields', 'Relationships']
+  }
+
+  return ['Generic mapping']
 }
 
 const SAMPLE = `flowchart LR
@@ -174,11 +200,22 @@ function App() {
 
         <div className="canvas-pane">
           <div className="panel-header">
-            <h2>React Flow Preview</h2>
-            <p>
-              Type: {result.diagramType} | 
-              Nodes: {nodes.length} | Edges: {edges.length}
-            </p>
+            <div>
+              <h2>React Flow Preview</h2>
+              <p>
+                Type: {result.diagramType} | Nodes: {nodes.length} | Edges: {edges.length}
+              </p>
+            </div>
+            <div className="canvas-legend">
+              <span className="canvas-legend-badge" style={{ background: theme.accentSoft, color: theme.border }}>
+                {theme.name}
+              </span>
+              {getLegendItems(result.diagramType).map((item) => (
+                <span key={item} className="canvas-legend-chip">
+                  {item}
+                </span>
+              ))}
+            </div>
           </div>
           <div className="canvas">
             <ReactFlow
