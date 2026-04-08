@@ -9,7 +9,9 @@
     "test": "vitest run",
     "test:snapshots": "vitest run tests/processorSnapshots.test.ts",
     "snapshots:update": "tsx scripts/update-processor-snapshots.ts",
+    "snapshots:check": "tsx scripts/check-processor-snapshots.ts",
     "snapshots:refresh": "npm run snapshots:update && npm run test:snapshots",
+    "ci": "npm run build && npm test && npm run snapshots:check",
     "lint": "eslint .",
     "preview": "vite preview"
   },
