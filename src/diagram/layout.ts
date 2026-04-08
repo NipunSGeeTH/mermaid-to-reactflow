@@ -302,6 +302,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         diagramType,
         role: message.role,
         kind: meta.kind || 'message',
+        direction: String(meta.direction || ''),
         rowIndex: meta.rowIndex || index + 1,
         sourceIndex: sourceIndex < 0 ? 0 : sourceIndex,
         targetIndex: targetIndex < 0 ? 0 : targetIndex,

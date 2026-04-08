@@ -67,6 +67,7 @@ const SAMPLE_SEQUENCE = `sequenceDiagram
   participant U as User
   participant API as Backend API
   U->>API: Request chart
+  API->>API: Validate cache
   API-->>U: Response with nodes`
 
 const SAMPLE_SEQUENCE_NOTES = `sequenceDiagram

@@ -52,6 +52,18 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses self messages for sequence participants', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-self.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'message' && node.meta?.source === 'API' && node.meta?.target === 'API')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('emits warnings for malformed control blocks', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
 
