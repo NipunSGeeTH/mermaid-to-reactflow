@@ -16,6 +16,7 @@ import { DiagramNode } from './diagram/DiagramNode'
 import { SequenceMessageNode } from './diagram/SequenceMessageNode'
 import { SequenceNoteNode } from './diagram/SequenceNoteNode'
 import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
+import { SequenceGroupNode } from './diagram/SequenceGroupNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
@@ -25,6 +26,7 @@ import './App.css'
 const nodeTypes = {
   diagramNode: DiagramNode,
   sequenceParticipantNode: SequenceParticipantNode,
+  sequenceGroupNode: SequenceGroupNode,
   sequenceMessageNode: SequenceMessageNode,
   sequenceNoteNode: SequenceNoteNode,
   stateNode: StateNode,

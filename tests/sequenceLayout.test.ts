@@ -61,3 +61,33 @@ describe('participant lifeline bounds', () => {
     expect(bounds.visible).toBe(true)
   })
 })
+
+describe('sequence box groups', () => {
+  it('creates spanning group region nodes for participant boxes', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-box.mmd'))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const { nodes } = buildReactFlowState(parsed.data, 'sequenceDiagram')
+    const groupNodes = nodes.filter((node) => node.type === 'sequenceGroupNode')
+
+    expect(groupNodes).toHaveLength(2)
+
+    const checkoutGroup = groupNodes.find(
+      (node) => (node.data as { label?: string }).label === 'Client Side',
+    )
+    const downstreamGroup = groupNodes.find(
+      (node) => (node.data as { label?: string }).label === 'Server Side',
+    )
+
+    expect(checkoutGroup).toBeDefined()
+    expect(downstreamGroup).toBeDefined()
+    expect((checkoutGroup?.data as { participantCount?: number }).participantCount).toBe(2)
+    expect((downstreamGroup?.data as { participantCount?: number }).participantCount).toBe(1)
+    expect((checkoutGroup?.style as { width?: number }).width).toBeGreaterThan(
+      (downstreamGroup?.style as { width?: number }).width ?? 0,
+    )
+  })
+})

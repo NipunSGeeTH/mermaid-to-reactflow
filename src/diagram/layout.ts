@@ -37,6 +37,11 @@ type SequenceLifecycleMarker = {
   action: 'create' | 'destroy'
 }
 
+type SequenceParticipantGroup = {
+  label: string
+  indexes: number[]
+}
+
 function getSequenceBlockPalette(blockType?: string) {
   if (blockType === 'alt') {
     return { accent: '#dc2626', accentSoft: '#fee2e2', border: '#991b1b', surface: '#fff1f2', edge: '#b91c1c' }
@@ -83,6 +88,23 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     .filter((node) => node.role === 'event')
     .sort((left, right) => Number(left.meta?.rowIndex || 0) - Number(right.meta?.rowIndex || 0))
   const participantCenters = participants.map((_, index) => SEQUENCE_LEFT_MARGIN + index * SEQUENCE_PARTICIPANT_GAP)
+  const participantGroups: SequenceParticipantGroup[] = Array.from(
+    participants.reduce((map, participant, index) => {
+      const groupLabel = String(participant.meta?.boxLabel || '')
+      if (!groupLabel) {
+        return map
+      }
+
+      const existing = map.get(groupLabel)
+      if (existing) {
+        existing.push(index)
+      } else {
+        map.set(groupLabel, [index])
+      }
+
+      return map
+    }, new Map<string, number[]>()),
+  ).map(([label, indexes]) => ({ label, indexes }))
   const diagramWidth = Math.max(
     SEQUENCE_LEFT_MARGIN * 2 + Math.max(participantCenters.at(-1) || 0, 0) + 80,
     420,
@@ -252,6 +274,44 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       activation.height = Math.max(diagramHeight - 18 - activation.top, 20)
     }
   }
+
+  const groupNodes: Node[] = participantGroups
+    .map((group) => {
+      if (group.indexes.length === 0) {
+        return null
+      }
+
+      const minIndex = Math.min(...group.indexes)
+      const maxIndex = Math.max(...group.indexes)
+      const leftCenter = participantCenters[minIndex] ?? SEQUENCE_LEFT_MARGIN
+      const rightCenter = participantCenters[maxIndex] ?? leftCenter
+      const width = Math.max(
+        rightCenter - leftCenter + SEQUENCE_PARTICIPANT_WIDTH + 46,
+        SEQUENCE_PARTICIPANT_WIDTH + 46,
+      )
+
+      return {
+        id: `seq-group-${group.label.replace(/\s+/g, '_').toLowerCase()}`,
+        type: 'sequenceGroupNode',
+        data: {
+          label: group.label,
+          diagramType,
+          participantCount: group.indexes.length,
+        },
+        position: {
+          x: leftCenter - SEQUENCE_PARTICIPANT_WIDTH / 2 - 23,
+          y: 82,
+        },
+        style: {
+          width,
+          height: Math.max(diagramHeight - 86, 100),
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+        },
+      } as Node
+    })
+    .filter((node): node is Node => Boolean(node))
 
   const participantNodes: Node[] = participants.map((participant, index) => ({
     id: participant.id,
@@ -509,7 +569,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
   })
 
-  return { nodes: [...participantNodes, ...messageNodes], edges: connectorEdges }
+  return { nodes: [...groupNodes, ...participantNodes, ...messageNodes], edges: connectorEdges }
 }
 
 function getTopLevelChildren(nodes: ParsedNode[], parentId: string) {
