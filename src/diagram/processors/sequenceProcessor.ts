@@ -2,6 +2,13 @@ import type { ParseResult, ParsedEdge, ParsedNode } from '../types'
 
 const MESSAGE_OPERATORS = ['-->>', '->>', '-->', '->', '-x', '--x'] as const
 
+type BlockType = 'alt' | 'opt' | 'loop' | 'par'
+
+type BlockStackEntry = {
+  id: string
+  type: BlockType
+}
+
 function getId(raw: string) {
   return raw.trim().split(/\s+/)[0]
 }
@@ -35,11 +42,39 @@ function findMessageOperator(line: string) {
   return best
 }
 
+function createEventNode(nodes: Map<string, ParsedNode>, label: string, index: number) {
+  const id = `event_${index}`
+  nodes.set(id, {
+    id,
+    label,
+    shape: 'stadium',
+  })
+  return id
+}
+
 export function parseSequenceDiagram(text: string): ParseResult {
   const lines = text.replace(/\r/g, '').split('\n')
   const nodes = new Map<string, ParsedNode>()
   const edges: ParsedEdge[] = []
   const warnings: string[] = []
+  const blockStack: BlockStackEntry[] = []
+  let eventCounter = 0
+  let previousEventNodeId: string | null = null
+
+  function linkToTimeline(nodeId: string, style: ParsedEdge['style']) {
+    if (!previousEventNodeId) {
+      previousEventNodeId = nodeId
+      return
+    }
+
+    edges.push({
+      id: `seq-flow-${previousEventNodeId}-${nodeId}-${edges.length + 1}`,
+      source: previousEventNodeId,
+      target: nodeId,
+      style,
+    })
+    previousEventNodeId = nodeId
+  }
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index].trim()
@@ -48,6 +83,57 @@ export function parseSequenceDiagram(text: string): ParseResult {
     }
 
     if (/^sequenceDiagram\b/i.test(line) || /^autonumber\b/i.test(line)) {
+      continue
+    }
+
+    const blockStart = line.match(/^(alt|opt|loop|par)\b\s*(.*)$/i)
+    if (blockStart) {
+      eventCounter += 1
+      const keyword = blockStart[1].toLowerCase() as BlockType
+      const title = blockStart[2]?.trim()
+      const blockNodeId = createEventNode(
+        nodes,
+        title ? `${keyword.toUpperCase()}: ${title}` : keyword.toUpperCase(),
+        eventCounter,
+      )
+      linkToTimeline(blockNodeId, 'thick')
+      blockStack.push({ id: blockNodeId, type: keyword })
+      continue
+    }
+
+    const branchStart = line.match(/^(else|and)\b\s*(.*)$/i)
+    if (branchStart) {
+      const currentBlock = blockStack[blockStack.length - 1]
+      if (!currentBlock || (branchStart[1].toLowerCase() === 'else' && currentBlock.type !== 'alt')) {
+        warnings.push(`Skipped unexpected ${branchStart[1]} block marker at line ${index + 1}`)
+        continue
+      }
+
+      eventCounter += 1
+      const title = branchStart[2]?.trim()
+      const branchNodeId = createEventNode(
+        nodes,
+        title ? `${branchStart[1].toUpperCase()}: ${title}` : branchStart[1].toUpperCase(),
+        eventCounter,
+      )
+      edges.push({
+        id: `seq-branch-${currentBlock.id}-${branchNodeId}-${edges.length + 1}`,
+        source: currentBlock.id,
+        target: branchNodeId,
+        style: 'dotted',
+      })
+      previousEventNodeId = branchNodeId
+      continue
+    }
+
+    if (/^end\b/i.test(line)) {
+      if (blockStack.length === 0) {
+        warnings.push(`Skipped unexpected end marker at line ${index + 1}`)
+        continue
+      }
+
+      const endedBlock = blockStack.pop()!
+      previousEventNodeId = endedBlock.id
       continue
     }
 
@@ -86,6 +172,12 @@ export function parseSequenceDiagram(text: string): ParseResult {
 
     addNode(nodes, source)
     addNode(nodes, target)
+
+    eventCounter += 1
+    const summary = label ? `${source} ${op.op} ${target}: ${label}` : `${source} ${op.op} ${target}`
+    const messageNodeId = createEventNode(nodes, summary, eventCounter)
+    linkToTimeline(messageNodeId, 'dotted')
+
     edges.push({
       id: `seq-${source}-${target}-${edges.length + 1}`,
       source,
@@ -93,6 +185,10 @@ export function parseSequenceDiagram(text: string): ParseResult {
       style: op.op.includes('--') ? 'dotted' : 'solid',
       label,
     })
+  }
+
+  if (blockStack.length > 0) {
+    warnings.push('Unclosed sequence block detected; automatically closed at end of diagram.')
   }
 
   return {

@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> Idle
+  state Processing {
+    [*] --> Queue
+    Queue --> Running
+    Running --> Done
+  }
+  Idle --> Processing
+  Processing --> Finished
+  Finished --> [*]

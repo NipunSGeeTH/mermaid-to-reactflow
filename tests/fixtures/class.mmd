@@ -1,0 +1,7 @@
+classDiagram
+  class Animal
+  class Dog
+  class Owner
+  Animal <|-- Dog
+  Owner "1" --> "many" Dog : owns
+  Dog ..> Animal : references

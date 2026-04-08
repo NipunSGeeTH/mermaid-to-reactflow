@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { parseClassDiagram } from '../src/diagram/processors/classProcessor'
+import { parseErDiagram } from '../src/diagram/processors/erProcessor'
+import { parseSequenceDiagram } from '../src/diagram/processors/sequenceProcessor'
+import { parseStateDiagram } from '../src/diagram/processors/stateProcessor'
+
+function fixture(name: string) {
+  return readFileSync(join(process.cwd(), 'tests', 'fixtures', name), 'utf8')
+}
+
+describe('sequence processor', () => {
+  it('parses participants, messages, and control blocks', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.direction).toBe('LR')
+    expect(parsed.data.nodes.length).toBeGreaterThanOrEqual(8)
+    expect(parsed.data.edges.some((edge) => edge.label === 'Request data')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+})
+
+describe('state processor', () => {
+  it('supports nested state blocks with scoped start/end nodes', () => {
+    const parsed = parseStateDiagram(fixture('state.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id.includes('Processing__Queue'))).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id.startsWith('start_end__Processing'))).toBe(true)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('class processor', () => {
+  it('parses inheritance and multiplicity relations', () => {
+    const parsed = parseClassDiagram(fixture('class.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'Animal')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'Dog')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.label === 'owns')).toBe(true)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('ER processor', () => {
+  it('parses entity relations and dotted relation style', () => {
+    const parsed = parseErDiagram(fixture('er.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'CUSTOMER')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.style === 'dotted')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.label === 'contains')).toBe(true)
+  })
+})

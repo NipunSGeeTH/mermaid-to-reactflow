@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant U as User
+  participant API as Backend
+  alt success path
+    U->>API: Request data
+    API-->>U: Return data
+  else failed path
+    U->>API: Retry request
+  end
+  loop refresh loop
+    U->>API: Poll
+  end
+  par fast lane
+    U->>API: Ping
+  and backup lane
+    API-->>U: Pong
+  end

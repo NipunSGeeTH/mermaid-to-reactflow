@@ -1,7 +1,23 @@
 import type { ParseResult, ParsedNode } from '../types'
 
 function normalizeStateName(value: string) {
-  return value.trim().replace(/^\[\*\]$/, 'start_end').replace(/[^A-Za-z0-9_:-]/g, '_')
+  return value.trim().replace(/[^A-Za-z0-9_:-]/g, '_')
+}
+
+function scopedStateId(raw: string, scopeStack: string[]) {
+  const trimmed = raw.trim()
+  if (trimmed === '[*]') {
+    return scopeStack.length > 0
+      ? `start_end__${scopeStack.join('__')}`
+      : 'start_end__root'
+  }
+
+  const normalized = normalizeStateName(trimmed)
+  if (!normalized) {
+    return ''
+  }
+
+  return scopeStack.length > 0 ? `${scopeStack.join('__')}__${normalized}` : normalized
 }
 
 function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
@@ -22,6 +38,7 @@ export function parseStateDiagram(text: string): ParseResult {
   const nodes = new Map<string, ParsedNode>()
   const edges: { id: string; source: string; target: string; style: 'solid' | 'dotted' | 'thick'; label?: string }[] = []
   const warnings: string[] = []
+  const scopeStack: string[] = []
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index].trim()
@@ -30,14 +47,32 @@ export function parseStateDiagram(text: string): ParseResult {
       continue
     }
 
-    if (/^stateDiagram(-v2)?\b/i.test(line) || line === '{' || line === '}') {
+    if (/^stateDiagram(-v2)?\b/i.test(line) || line === '{') {
+      continue
+    }
+
+    if (line === '}') {
+      if (scopeStack.length === 0) {
+        warnings.push(`Skipped unmatched closing brace at line ${index + 1}`)
+      } else {
+        scopeStack.pop()
+      }
+      continue
+    }
+
+    const blockOpen = line.match(/^state\s+([^\s{]+)(?:\s+as\s+(.+?))?\s*\{$/i)
+    if (blockOpen) {
+      const label = blockOpen[2]?.trim() || blockOpen[1]
+      const stateId = scopedStateId(blockOpen[1], scopeStack)
+      addNode(nodes, stateId, label)
+      scopeStack.push(normalizeStateName(blockOpen[1]))
       continue
     }
 
     if (/^state\s+/i.test(line) && !line.includes('-->')) {
       const blockMatch = line.match(/^state\s+([^\s{]+)(?:\s+as\s+(.+))?/i)
       if (blockMatch) {
-        const id = normalizeStateName(blockMatch[1])
+        const id = scopedStateId(blockMatch[1], scopeStack)
         const label = blockMatch[2]?.trim() || blockMatch[1]
         addNode(nodes, id, label)
       }
@@ -55,16 +90,16 @@ export function parseStateDiagram(text: string): ParseResult {
     const targetRaw = colon === -1 ? right : right.slice(0, colon).trim()
     const label = colon === -1 ? undefined : right.slice(colon + 1).trim()
 
-    const source = normalizeStateName((left || '').trim())
-    const target = normalizeStateName(targetRaw)
+    const source = scopedStateId((left || '').trim(), scopeStack)
+    const target = scopedStateId(targetRaw, scopeStack)
 
     if (!source || !target) {
       warnings.push(`Skipped malformed transition at line ${index + 1}: ${line}`)
       continue
     }
 
-    addNode(nodes, source, source === 'start_end' ? '[*]' : undefined)
-    addNode(nodes, target, target === 'start_end' ? '[*]' : undefined)
+    addNode(nodes, source, source.startsWith('start_end__') ? '[*]' : undefined)
+    addNode(nodes, target, target.startsWith('start_end__') ? '[*]' : undefined)
 
     edges.push({
       id: `state-${source}-${target}-${edges.length + 1}`,

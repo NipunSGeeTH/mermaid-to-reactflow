@@ -1,6 +1,25 @@
 import type { ParseResult, ParsedNode } from '../types'
 
-const RELATION_OPERATORS = ['<|--', '--|>', '*--', 'o--', '..>', '-->', '--', '..'] as const
+const RELATION_OPERATORS = [
+  '<|..',
+  '..|>',
+  '<|--',
+  '--|>',
+  '*--',
+  '--*',
+  'o--',
+  '--o',
+  '*..',
+  '..*',
+  'o..',
+  '..o',
+  '..>',
+  '<..',
+  '-->',
+  '<--',
+  '--',
+  '..',
+] as const
 
 function addNode(map: Map<string, ParsedNode>, raw: string) {
   const id = raw.trim().replace(/[^A-Za-z0-9_:-]/g, '_')
@@ -14,6 +33,15 @@ function addNode(map: Map<string, ParsedNode>, raw: string) {
     label: existing?.label || raw.trim(),
     shape: 'rect',
   })
+}
+
+function extractEntityName(fragment: string, pick: 'first' | 'last') {
+  const tokens = Array.from(fragment.matchAll(/[A-Za-z_][A-Za-z0-9_:.-]*/g)).map((m) => m[0])
+  if (tokens.length === 0) {
+    return ''
+  }
+
+  return pick === 'first' ? tokens[0] : tokens[tokens.length - 1]
 }
 
 function findRelation(line: string) {
@@ -57,11 +85,18 @@ export function parseClassDiagram(text: string): ParseResult {
 
     const relation = findRelation(line)
     if (relation) {
-      const left = line.slice(0, relation.index).trim().split(/\s+/)[0]
+      const leftChunk = line.slice(0, relation.index).trim()
       const rightWithLabel = line.slice(relation.index + relation.operator.length).trim()
       const colon = rightWithLabel.indexOf(':')
-      const right = colon === -1 ? rightWithLabel : rightWithLabel.slice(0, colon).trim()
+      const rightChunk = colon === -1 ? rightWithLabel : rightWithLabel.slice(0, colon).trim()
       const label = colon === -1 ? undefined : rightWithLabel.slice(colon + 1).trim()
+      const left = extractEntityName(leftChunk, 'last')
+      const right = extractEntityName(rightChunk, 'first')
+
+      if (!left || !right) {
+        warnings.push(`Skipped malformed class relation at line ${index + 1}: ${line}`)
+        continue
+      }
 
       addNode(nodes, left)
       addNode(nodes, right)

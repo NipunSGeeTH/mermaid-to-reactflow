@@ -30,9 +30,12 @@ export function parseErDiagram(text: string): ParseResult {
       continue
     }
 
-    const relation = line.match(/^([A-Za-z0-9_]+)\s+([|}{o\-.]+)\s+([A-Za-z0-9_]+)(?:\s*:\s*(.+))?$/)
+    const relation = line.match(
+      /^([A-Za-z0-9_-]+)\s+([|}{o\-.]+)\s+([A-Za-z0-9_-]+)(?:\s*:\s*(.+))?$/,
+    )
     if (relation) {
       const left = relation[1]
+      const marker = relation[2]
       const right = relation[3]
       const label = relation[4]?.trim()
       addEntity(nodes, left)
@@ -41,13 +44,13 @@ export function parseErDiagram(text: string): ParseResult {
         id: `er-${left}-${right}-${edges.length + 1}`,
         source: left,
         target: right,
-        style: 'solid',
+        style: marker.includes('..') ? 'dotted' : 'solid',
         label,
       })
       continue
     }
 
-    const entityOpen = line.match(/^([A-Za-z0-9_]+)\s*\{$/)
+    const entityOpen = line.match(/^([A-Za-z0-9_-]+)\s*\{$/)
     if (entityOpen) {
       addEntity(nodes, entityOpen[1])
       continue
