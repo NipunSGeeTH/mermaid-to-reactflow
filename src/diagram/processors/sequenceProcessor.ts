@@ -2,7 +2,7 @@ import type { ParseResult, ParsedEdge, ParsedNode } from '../types'
 
 const MESSAGE_OPERATORS = ['-->>', '->>', '-->', '->', '-x', '--x'] as const
 
-type BlockType = 'alt' | 'opt' | 'loop' | 'par' | 'rect'
+type BlockType = 'alt' | 'opt' | 'loop' | 'par' | 'rect' | 'break' | 'critical'
 
 type BlockStackEntry = {
   id: string
@@ -22,17 +22,27 @@ function getId(raw: string) {
   return raw.trim().split(/\s+/)[0]
 }
 
-function addNode(map: Map<string, ParsedNode>, id: string, label?: string) {
+function addNode(
+  map: Map<string, ParsedNode>,
+  id: string,
+  label?: string,
+  meta?: ParsedNode['meta'],
+) {
   if (!id) {
     return
   }
 
   const existing = map.get(id)
+  const mergedMeta = {
+    ...(existing?.meta || {}),
+    ...(meta || {}),
+  }
   map.set(id, {
     id,
     label: label || existing?.label || id,
     shape: 'rect',
     role: existing?.role || 'participant',
+    meta: Object.keys(mergedMeta).length > 0 ? mergedMeta : undefined,
   })
 }
 
@@ -70,7 +80,7 @@ function createEventNode(
 }
 
 function parseBlockStart(line: string) {
-  const match = line.match(/^(alt|opt|loop|par|rect)\b\s*(.*)$/i)
+  const match = line.match(/^(alt|opt|loop|par|rect|break|critical)\b\s*(.*)$/i)
   if (!match) {
     return null
   }
@@ -109,12 +119,35 @@ function parseActivationControl(line: string) {
   }
 }
 
+function parseParticipantLifecycle(line: string) {
+  const createMatch = line.match(/^(create)\s+(participant|actor)\s+([^\s]+)(?:\s+as\s+(.+))?$/i)
+  if (createMatch) {
+    return {
+      action: 'create' as const,
+      participant: getId(createMatch[3]),
+      label: createMatch[4]?.trim(),
+    }
+  }
+
+  const destroyMatch = line.match(/^(destroy)\s+(?:(participant|actor)\s+)?([^\s]+)(?:\s+.*)?$/i)
+  if (destroyMatch) {
+    return {
+      action: 'destroy' as const,
+      participant: getId(destroyMatch[3]),
+      label: undefined,
+    }
+  }
+
+  return null
+}
+
 export function parseSequenceDiagram(text: string): ParseResult {
   const lines = text.replace(/\r/g, '').split('\n')
   const nodes = new Map<string, ParsedNode>()
   const edges: ParsedEdge[] = []
   const warnings: string[] = []
   const blockStack: BlockStackEntry[] = []
+  const boxStack: string[] = []
   let autoNumberEnabled = false
   let autoNumberCounter = 0
   let activeNote: ActiveNote | null = null
@@ -157,6 +190,13 @@ export function parseSequenceDiagram(text: string): ParseResult {
     }
 
     if (/^sequenceDiagram\b/i.test(line)) {
+      continue
+    }
+
+    const boxStart = line.match(/^box\b\s*(.*)$/i)
+    if (boxStart) {
+      const boxLabel = boxStart[1]?.trim() || 'Group'
+      boxStack.push(boxLabel)
       continue
     }
 
@@ -203,6 +243,25 @@ export function parseSequenceDiagram(text: string): ParseResult {
         },
       )
       linkToTimeline(controlNodeId, 'dotted')
+      continue
+    }
+
+    const participantLifecycle = parseParticipantLifecycle(line)
+    if (participantLifecycle) {
+      addNode(nodes, participantLifecycle.participant, participantLifecycle.label)
+      eventCounter += 1
+      const lifecycleNodeId = createEventNode(
+        nodes,
+        `${participantLifecycle.action.toUpperCase()}: ${participantLifecycle.participant}`,
+        eventCounter,
+        {
+          kind: 'participantLifecycle',
+          lifecycleAction: participantLifecycle.action,
+          participant: participantLifecycle.participant,
+          rowIndex: eventCounter,
+        },
+      )
+      linkToTimeline(lifecycleNodeId, 'dotted')
       continue
     }
 
@@ -253,14 +312,21 @@ export function parseSequenceDiagram(text: string): ParseResult {
     }
 
     if (/^end\b/i.test(line)) {
+      if (blockStack.length > 0) {
+        const endedBlock = blockStack.pop()!
+        previousEventNodeId = endedBlock.id
+        continue
+      }
+
+      if (boxStack.length > 0) {
+        boxStack.pop()
+        continue
+      }
+
       if (blockStack.length === 0) {
         warnings.push(`Skipped unexpected end marker at line ${index + 1}`)
         continue
       }
-
-      const endedBlock = blockStack.pop()!
-      previousEventNodeId = endedBlock.id
-      continue
     }
 
     if (/^(participant|actor)\b/i.test(line)) {
@@ -272,7 +338,9 @@ export function parseSequenceDiagram(text: string): ParseResult {
 
       const id = match[2]
       const label = match[3]?.trim() || id
-      addNode(nodes, id, label)
+      addNode(nodes, id, label, {
+        boxLabel: boxStack[boxStack.length - 1],
+      })
       continue
     }
 

@@ -4,10 +4,15 @@ import { getDiagramTheme } from './diagramTheme'
 type SequenceParticipantNodeData = {
   label: string
   diagramType: 'sequenceDiagram'
+  groupLabel?: string
   participantIndex: number
   participantCount: number
   centerX: number
   diagramHeight: number
+  lifecycleMarkers: Array<{
+    top: number
+    action: 'create' | 'destroy'
+  }>
   activations: Array<{
     top: number
     height: number
@@ -48,6 +53,20 @@ function mixHexColors(base: string, target: string, amount: number) {
 
 export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantNodeData>) {
   const theme = getDiagramTheme(data.diagramType)
+  const headerBottom = 84
+  const firstCreate = data.lifecycleMarkers
+    .filter((marker) => marker.action === 'create')
+    .map((marker) => marker.top)
+    .sort((left, right) => left - right)[0]
+  const firstDestroy = data.lifecycleMarkers
+    .filter((marker) => marker.action === 'destroy')
+    .map((marker) => marker.top)
+    .sort((left, right) => left - right)[0]
+
+  const lifelineTop = Math.max(headerBottom, firstCreate ?? headerBottom)
+  const lifelineBottom = Math.min(data.diagramHeight, firstDestroy ?? data.diagramHeight)
+  const lifelineVisible = lifelineBottom > lifelineTop
+  const hasGroup = Boolean(data.groupLabel)
 
   return (
     <div
@@ -59,6 +78,20 @@ export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantN
         pointerEvents: 'none',
       }}
     >
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: 84,
+          bottom: 0,
+          width: 156,
+          transform: 'translateX(-50%)',
+          borderRadius: 16,
+          background: hasGroup ? 'linear-gradient(180deg, rgba(125, 211, 252, 0.12), rgba(255, 255, 255, 0))' : 'transparent',
+          border: hasGroup ? '1px dashed rgba(2, 132, 199, 0.28)' : 'none',
+          pointerEvents: 'none',
+        }}
+      />
       <div
         style={{
           position: 'absolute',
@@ -98,6 +131,31 @@ export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantN
         >
           {data.label}
         </div>
+        {hasGroup ? (
+          <div
+            style={{
+              padding: '0.3rem 0.7rem 0.65rem',
+              display: 'flex',
+              justifyContent: 'center',
+            }}
+          >
+            <span
+              style={{
+                padding: '0.18rem 0.45rem',
+                borderRadius: 999,
+                background: '#e0f2fe',
+                border: '1px solid #0284c7',
+                color: '#0c4a6e',
+                fontSize: '0.61rem',
+                fontWeight: 900,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {data.groupLabel}
+            </span>
+          </div>
+        ) : null}
       </div>
       {data.activations.map((activation, index) => (
         <div
@@ -188,16 +246,41 @@ export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantN
           )}
         </div>
       ))}
+      {data.lifecycleMarkers.map((marker, index) => (
+        <div
+          key={`${marker.action}-${marker.top}-${index}`}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: marker.top,
+            transform: 'translate(-50%, -50%)',
+            width: 16,
+            height: 16,
+            borderRadius: marker.action === 'create' ? 999 : 6,
+            background: marker.action === 'create' ? '#dcfce7' : '#fee2e2',
+            border: `1px solid ${marker.action === 'create' ? '#166534' : '#991b1b'}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: marker.action === 'create' ? '#166534' : '#991b1b',
+            fontSize: '0.56rem',
+            fontWeight: 900,
+            zIndex: 2,
+          }}
+        >
+          {marker.action === 'create' ? '+' : 'x'}
+        </div>
+      ))}
       <div
         style={{
           position: 'absolute',
           left: '50%',
-          top: 84,
-          bottom: 0,
+          top: lifelineTop,
+          bottom: Math.max(0, data.diagramHeight - lifelineBottom),
           width: 0,
           borderLeft: `2px dashed ${theme.edge}`,
           transform: 'translateX(-1px)',
-          opacity: 0.68,
+          opacity: lifelineVisible ? 0.68 : 0,
         }}
       />
       <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />

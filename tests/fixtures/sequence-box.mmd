@@ -1,0 +1,11 @@
+sequenceDiagram
+  box Client Side
+    participant U as User
+    participant UI as Frontend
+  end
+  box Server Side
+    participant API as Backend API
+  end
+  U->>UI: Open editor
+  UI->>API: Fetch layout
+  API-->>UI: Return layout

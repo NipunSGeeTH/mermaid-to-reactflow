@@ -1,0 +1,6 @@
+sequenceDiagram
+  create participant W as Worker
+  participant API as Backend API
+  W->>API: Start job
+  destroy W
+  API-->>API: Cleanup

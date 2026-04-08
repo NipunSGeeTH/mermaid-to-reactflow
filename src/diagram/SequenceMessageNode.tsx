@@ -4,10 +4,10 @@ import { getDiagramTheme } from './diagramTheme'
 type SequenceMessageNodeData = {
   label: string
   diagramType: 'sequenceDiagram'
-  kind?: 'message' | 'block' | 'branch' | 'activationControl'
+  kind?: 'message' | 'block' | 'branch' | 'activationControl' | 'participantLifecycle'
   direction?: string
   autoIndex?: number
-  blockType?: 'alt' | 'opt' | 'loop' | 'par' | 'rect'
+  blockType?: 'alt' | 'opt' | 'loop' | 'par' | 'rect' | 'break' | 'critical'
   branchType?: 'else' | 'and' | ''
   rowIndex: number
   sourceIndex: number
@@ -43,6 +43,7 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
   }
   const isBlock = data.kind === 'block' || data.kind === 'branch'
   const isActivationControl = data.kind === 'activationControl'
+  const isParticipantLifecycle = data.kind === 'participantLifecycle'
   const isSelfMessage = data.kind === 'message' && Math.abs(data.sourceCenter - data.targetCenter) < 1
   const isReturn = direction.includes('--')
   const isTerminatingMessage = data.kind === 'message' && direction.includes('x')
@@ -74,10 +75,14 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
                 ? `linear-gradient(180deg, ${palette.surface}, #ffffff)`
                     : data.blockType === 'par'
                   ? `linear-gradient(90deg, ${palette.surface} 0%, #ffffff 50%, ${palette.surface} 100%)`
+                  : data.blockType === 'break'
+                    ? `linear-gradient(180deg, ${palette.surface}, #fff7f7)`
+                    : data.blockType === 'critical'
+                      ? `linear-gradient(180deg, ${palette.surface}, #ffffff)`
                   : `linear-gradient(180deg, ${palette.surface}, #ffffff)`,
             border: `1.5px solid ${palette.border}`,
             boxShadow: `0 10px 22px ${theme.shadow}`,
-            opacity: 0.78,
+            opacity: data.blockType === 'critical' ? 0.9 : 0.78,
             overflow: 'hidden',
           }}
         >
@@ -93,6 +98,10 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
                   ? `repeating-linear-gradient(180deg, ${palette.border}, ${palette.border} 6px, ${palette.accentSoft} 6px, ${palette.accentSoft} 12px)`
                   : data.blockType === 'par'
                     ? `linear-gradient(180deg, ${palette.border}, ${palette.accent})`
+                    : data.blockType === 'break'
+                      ? `repeating-linear-gradient(180deg, ${palette.border}, ${palette.border} 8px, ${palette.accentSoft} 8px, ${palette.accentSoft} 16px)`
+                      : data.blockType === 'critical'
+                        ? `linear-gradient(180deg, ${palette.border}, #111827)`
                     : `linear-gradient(180deg, ${palette.border}, ${palette.accentSoft})`,
             }}
           />
@@ -111,7 +120,7 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
             <path d="M0,0 L7,3.5 L0,7 Z" fill={isBlock ? palette.edge : theme.edge} />
           </marker>
         </defs>
-        {isActivationControl ? (
+        {isActivationControl || isParticipantLifecycle ? (
           <line x1={data.sourceCenter} y1={16} x2={data.sourceCenter} y2={46} stroke={theme.edge} strokeDasharray={String(data.direction || '') === 'deactivate' ? '4 4' : undefined} strokeWidth="2.2" />
         ) : isSelfMessage ? (
           <path
@@ -145,7 +154,7 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
           <line x1={left} y1={centerY - 10} x2={right} y2={centerY - 10} stroke={palette.border} strokeDasharray="6 5" strokeWidth="1.2" opacity="0.65" />
         ) : null}
         {data.kind === 'block' ? (
-          <line x1={left} y1={centerY + 11} x2={right} y2={centerY + 11} stroke={palette.border} strokeDasharray={data.blockType === 'loop' ? '2 3' : '3 4'} strokeWidth="1.1" opacity="0.65" />
+          <line x1={left} y1={centerY + 11} x2={right} y2={centerY + 11} stroke={palette.border} strokeDasharray={data.blockType === 'loop' ? '2 3' : data.blockType === 'critical' ? '8 4' : data.blockType === 'break' ? '4 6' : '3 4'} strokeWidth={data.blockType === 'critical' ? '1.5' : '1.1'} opacity="0.65" />
         ) : null}
       </svg>
       <div
@@ -162,11 +171,15 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
               ? String(data.direction || '') === 'deactivate'
                 ? '#fee2e2'
                 : '#dcfce7'
+              : isParticipantLifecycle
+                ? String(data.direction || '') === 'destroy'
+                  ? '#fee2e2'
+                  : '#dcfce7'
               : data.kind === 'message'
                 ? '#ffffff'
                 : `linear-gradient(180deg, ${palette.accentSoft}, #ffffff)`,
-          border: `1px solid ${isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#b91c1c' : '#166534') : data.kind === 'message' ? theme.border : palette.border}`,
-          color: isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#991b1b' : '#166534') : data.kind === 'message' ? theme.border : palette.border,
+          border: `1px solid ${isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#b91c1c' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#b91c1c' : '#166534') : data.kind === 'message' ? theme.border : palette.border}`,
+          color: isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#991b1b' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#991b1b' : '#166534') : data.kind === 'message' ? theme.border : palette.border,
           fontSize: data.kind === 'message' ? '0.78rem' : '0.74rem',
           fontWeight: 800,
           textAlign: 'center',

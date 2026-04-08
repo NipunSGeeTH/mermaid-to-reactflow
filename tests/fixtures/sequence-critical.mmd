@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  critical transaction guard
+    U->>API: Start transaction
+    API-->>U: Confirm transaction
+  end
+  break error path
+    U-x API: Abort transaction
+  end

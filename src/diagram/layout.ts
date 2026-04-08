@@ -32,6 +32,11 @@ type SequenceActivation = {
   closeLabel?: string
 }
 
+type SequenceLifecycleMarker = {
+  top: number
+  action: 'create' | 'destroy'
+}
+
 function getSequenceBlockPalette(blockType?: string) {
   if (blockType === 'alt') {
     return { accent: '#dc2626', accentSoft: '#fee2e2', border: '#991b1b', surface: '#fff1f2', edge: '#b91c1c' }
@@ -51,6 +56,14 @@ function getSequenceBlockPalette(blockType?: string) {
 
   if (blockType === 'rect') {
     return { accent: '#0f766e', accentSoft: '#ccfbf1', border: '#115e59', surface: '#f0fdfa', edge: '#134e4a' }
+  }
+
+  if (blockType === 'break') {
+    return { accent: '#b91c1c', accentSoft: '#fee2e2', border: '#7f1d1d', surface: '#fff1f2', edge: '#991b1b' }
+  }
+
+  if (blockType === 'critical') {
+    return { accent: '#6d28d9', accentSoft: '#ede9fe', border: '#4c1d95', surface: '#f5f3ff', edge: '#5b21b6' }
   }
 
   return { accent: '#475569', accentSoft: '#e2e8f0', border: '#334155', surface: '#f8fafc', edge: '#334155' }
@@ -78,6 +91,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
   const activationStacks = new Map<string, number[]>()
   const activationMap = new Map<string, SequenceActivation[]>()
+  const lifecycleMap = new Map<string, SequenceLifecycleMarker[]>()
   const connectorEdges: Edge[] = []
   const hasExplicitActivationControl = messages.some((message) => String(message.meta?.kind || '') === 'activationControl')
 
@@ -103,10 +117,35 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     return next
   }
 
+  const ensureLifecycleList = (participantId: string) => {
+    const existing = lifecycleMap.get(participantId)
+    if (existing) {
+      return existing
+    }
+
+    const next: SequenceLifecycleMarker[] = []
+    lifecycleMap.set(participantId, next)
+    return next
+  }
+
   messages.forEach((message, index) => {
     const meta = message.meta || {}
     const kind = String(meta.kind || 'message')
     const rowTop = SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP
+
+    if (kind === 'participantLifecycle') {
+      const participantId = String(meta.participant || '')
+      const action = String(meta.lifecycleAction || '')
+      if (!participantId || (action !== 'create' && action !== 'destroy')) {
+        return
+      }
+
+      ensureLifecycleList(participantId).push({
+        top: rowTop + 31,
+        action,
+      })
+      return
+    }
 
     if (kind === 'activationControl') {
       const participantId = String(meta.participant || '')
@@ -195,12 +234,14 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       label: participant.label,
       diagramType,
       role: participant.role,
+      groupLabel: String(participant.meta?.boxLabel || ''),
       participantIndex: index,
       participantCount: participants.length,
       centerX: participantCenters[index],
       diagramWidth,
       diagramHeight,
       activations: activationMap.get(participant.id) || [],
+      lifecycleMarkers: lifecycleMap.get(participant.id) || [],
     },
     position: {
       x: participantCenters[index] - SEQUENCE_PARTICIPANT_WIDTH / 2,
@@ -345,6 +386,44 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           diagramType,
           kind,
           direction: String(meta.activationAction || ''),
+          rowIndex: meta.rowIndex || index + 1,
+          sourceIndex: participantIndex,
+          targetIndex: participantIndex,
+          sourceCenter: center,
+          targetCenter: center,
+          participantCenters,
+          participantCount: participants.length,
+          diagramWidth,
+        },
+        position: {
+          x: Math.max(center - chipWidth / 2, 0),
+          y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP,
+        },
+        style: {
+          width: chipWidth,
+          height: SEQUENCE_MESSAGE_HEIGHT,
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+        },
+      }
+    }
+
+    if (kind === 'participantLifecycle') {
+      const participantId = String(meta.participant || '')
+      const action = String(meta.lifecycleAction || '')
+      const participantIndex = Math.max(0, participants.findIndex((participant) => participant.id === participantId))
+      const center = participantCenters[participantIndex] ?? participantCenters[0] ?? SEQUENCE_LEFT_MARGIN
+      const chipWidth = 220
+
+      return {
+        id: message.id,
+        type: 'sequenceMessageNode',
+        data: {
+          label: message.label,
+          diagramType,
+          kind,
+          direction: action,
           rowIndex: meta.rowIndex || index + 1,
           sourceIndex: participantIndex,
           targetIndex: participantIndex,

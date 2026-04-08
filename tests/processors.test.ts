@@ -110,6 +110,47 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses break and critical sequence blocks', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-critical.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'block' && node.meta?.blockType === 'critical')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'block' && node.meta?.blockType === 'break')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
+  it('parses participant lifecycle create/destroy controls', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-lifecycle.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'participantLifecycle' && node.meta?.lifecycleAction === 'create')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'participantLifecycle' && node.meta?.lifecycleAction === 'destroy')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'W' && node.label === 'Worker')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
+  it('parses sequence participant box group labels', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-box.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'U' && node.meta?.boxLabel === 'Client Side')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'UI' && node.meta?.boxLabel === 'Client Side')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'API' && node.meta?.boxLabel === 'Server Side')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('emits warnings for malformed control blocks', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
 
