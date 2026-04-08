@@ -128,6 +128,26 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     return next
   }
 
+  const addLifecycleMarker = (
+    participantId: string,
+    action: 'create' | 'destroy',
+    top: number,
+  ) => {
+    if (!participantId) {
+      return
+    }
+
+    const lifecycleList = ensureLifecycleList(participantId)
+    const exists = lifecycleList.some(
+      (marker) => marker.action === action && Math.abs(marker.top - top) < 1,
+    )
+    if (exists) {
+      return
+    }
+
+    lifecycleList.push({ top, action })
+  }
+
   messages.forEach((message, index) => {
     const meta = message.meta || {}
     const kind = String(meta.kind || 'message')
@@ -140,10 +160,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         return
       }
 
-      ensureLifecycleList(participantId).push({
-        top: rowTop + 31,
-        action,
-      })
+      addLifecycleMarker(participantId, action, rowTop + 31)
       return
     }
 
@@ -187,6 +204,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     const source = String(meta.source || '')
     const target = String(meta.target || '')
     const isReturn = String(meta.direction || '').includes('--')
+    const isTerminating = String(meta.direction || '').includes('x')
 
     if (!source || !target) {
       return
@@ -202,6 +220,10 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         openLabel: message.label || `${source} -> ${target}`,
       })
       stack.push(list.length - 1)
+
+      if (isTerminating) {
+        addLifecycleMarker(target, 'destroy', rowTop + 31)
+      }
       return
     }
 
@@ -215,6 +237,10 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     const activation = list[activationIndex]
     activation.height = Math.max(rowTop + 42 - activation.top, 20)
     activation.closeLabel = message.label || 'return'
+
+    if (isTerminating) {
+      addLifecycleMarker(target, 'destroy', rowTop + 31)
+    }
   })
 
   for (const activationList of activationMap.values()) {
@@ -334,7 +360,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
     if (kind === 'block' || kind === 'branch') {
       const blockType = String(meta.blockType || 'block')
-      const branchType = String(meta.branchType || '') as 'else' | 'and' | ''
+      const branchType = String(meta.branchType || '') as 'else' | 'and' | 'option' | ''
       const palette = getSequenceBlockPalette(blockType)
       const blockWidth = Math.max(Math.abs(targetCenter - sourceCenter) + 100, kind === 'branch' ? 180 : 220)
 

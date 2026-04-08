@@ -281,10 +281,13 @@ export function parseSequenceDiagram(text: string): ParseResult {
       continue
     }
 
-    const branchStart = line.match(/^(else|and)\b\s*(.*)$/i)
+    const branchStart = line.match(/^(else|and|option)\b\s*(.*)$/i)
     if (branchStart) {
       const currentBlock = blockStack[blockStack.length - 1]
-      if (!currentBlock || (branchStart[1].toLowerCase() === 'else' && currentBlock.type !== 'alt')) {
+      const branchKeyword = branchStart[1].toLowerCase()
+      const isElseInvalid = branchKeyword === 'else' && currentBlock?.type !== 'alt'
+      const isOptionInvalid = branchKeyword === 'option' && currentBlock?.type !== 'critical'
+      if (!currentBlock || isElseInvalid || isOptionInvalid) {
         warnings.push(`Skipped unexpected ${branchStart[1]} block marker at line ${index + 1}`)
         continue
       }
@@ -295,16 +298,16 @@ export function parseSequenceDiagram(text: string): ParseResult {
         nodes,
         title ? `${branchStart[1].toUpperCase()}: ${title}` : branchStart[1].toUpperCase(),
         eventCounter,
-        { kind: 'branch', branchType: branchStart[1].toLowerCase(), rowIndex: eventCounter, title },
+        { kind: 'branch', branchType: branchKeyword, rowIndex: eventCounter, title },
       )
       edges.push({
         id: `seq-branch-${currentBlock.id}-${branchNodeId}-${edges.length + 1}`,
         source: currentBlock.id,
         target: branchNodeId,
         style: 'dotted',
-        label: branchStart[1].toLowerCase() === 'else' ? 'else' : 'and',
+        label: branchKeyword,
         meta: {
-          branchType: branchStart[1].toLowerCase(),
+          branchType: branchKeyword,
         },
       })
       previousEventNodeId = branchNodeId

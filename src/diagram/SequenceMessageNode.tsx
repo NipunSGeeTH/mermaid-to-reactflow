@@ -8,7 +8,7 @@ type SequenceMessageNodeData = {
   direction?: string
   autoIndex?: number
   blockType?: 'alt' | 'opt' | 'loop' | 'par' | 'rect' | 'break' | 'critical'
-  branchType?: 'else' | 'and' | ''
+  branchType?: 'else' | 'and' | 'option' | ''
   rowIndex: number
   sourceIndex: number
   targetIndex: number
@@ -255,7 +255,7 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
             zIndex: 2,
           }}
         >
-          {data.branchType === 'else' ? 'else branch' : 'and branch'}
+          {data.branchType === 'else' ? 'else branch' : data.branchType === 'option' ? 'option branch' : 'and branch'}
         </div>
       ) : null}
     </div>

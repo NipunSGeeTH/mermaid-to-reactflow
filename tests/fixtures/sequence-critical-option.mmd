@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  critical transaction guard
+    U->>API: Start transaction
+    option fallback route
+      U->>API: Use fallback action
+    option final fallback
+      API-->>U: Fallback response
+  end

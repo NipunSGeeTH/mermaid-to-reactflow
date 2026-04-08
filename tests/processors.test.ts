@@ -123,6 +123,19 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('parses critical option branches', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-critical-option.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'block' && node.meta?.blockType === 'critical')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.meta?.kind === 'branch' && node.meta?.branchType === 'option')).toBe(true)
+    expect(parsed.data.warnings.length).toBe(0)
+  })
+
   it('parses participant lifecycle create/destroy controls', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-lifecycle.mmd'))
 
