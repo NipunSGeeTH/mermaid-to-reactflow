@@ -25,6 +25,23 @@ const SAMPLE_SEQUENCE = `sequenceDiagram
   U->>API: Request chart
   API-->>U: Response with nodes`
 
+const SAMPLE_STATE = `stateDiagram-v2
+  [*] --> Idle
+  Idle --> Processing: start
+  Processing --> Done: complete
+  Done --> [*]`
+
+const SAMPLE_CLASS = `classDiagram
+  class Animal
+  class Dog
+  Animal <|-- Dog
+  Dog : +bark()`
+
+const SAMPLE_ER = `erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_ITEM : contains
+  PRODUCT ||--o{ ORDER_ITEM : appears_in`
+
 function setHeaderDirection(source: string, direction: 'TB' | 'LR' | 'RL' | 'BT') {
   const lines = source.split('\n')
   const firstContentLineIndex = lines.findIndex((line) => line.trim().length > 0)
@@ -107,6 +124,15 @@ function App() {
               </button>
               <button type="button" onClick={() => setSource(SAMPLE_SEQUENCE)}>
                 Sequence sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_STATE)}>
+                State sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_CLASS)}>
+                Class sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_ER)}>
+                ER sample
               </button>
             </div>
           </div>

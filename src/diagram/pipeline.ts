@@ -1,8 +1,7 @@
 import type { Edge, Node } from 'reactflow'
 import { detectDiagramType, type DiagramType } from './detectDiagramType'
 import { buildReactFlowState } from './layout'
-import { parseFlowchart } from './parseFlowchart'
-import { parseGenericMermaid } from './parseGenericMermaid'
+import { parseByDiagramType } from './processors/registry'
 
 export type PipelineResult = {
   diagramType: DiagramType
@@ -14,19 +13,7 @@ export type PipelineResult = {
 
 export function buildDiagramFromMermaid(text: string): PipelineResult {
   const diagramType = detectDiagramType(text)
-
-  if (diagramType !== 'flowchart') {
-    const parsed = parseGenericMermaid(text, diagramType)
-    const state = buildReactFlowState(parsed)
-    return {
-      diagramType,
-      ...state,
-      warnings: parsed.warnings,
-      error: null,
-    }
-  }
-
-  const parsed = parseFlowchart(text)
+  const parsed = parseByDiagramType(text, diagramType)
 
   if (!parsed.ok) {
     return {
