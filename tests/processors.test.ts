@@ -24,6 +24,19 @@ describe('sequence processor', () => {
     expect(parsed.data.edges.some((edge) => edge.label === 'Request data')).toBe(true)
     expect(parsed.data.warnings.length).toBe(0)
   })
+
+  it('emits warnings for malformed control blocks', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-malformed.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.warnings.some((warning) => warning.includes('unexpected else'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('unexpected and'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('unexpected end'))).toBe(true)
+  })
 })
 
 describe('state processor', () => {
@@ -38,6 +51,18 @@ describe('state processor', () => {
     expect(parsed.data.nodes.some((node) => node.id.includes('Processing__Queue'))).toBe(true)
     expect(parsed.data.nodes.some((node) => node.id.startsWith('start_end__Processing'))).toBe(true)
     expect(parsed.data.edges.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('emits warnings for malformed nested blocks', () => {
+    const parsed = parseStateDiagram(fixture('state-malformed.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.warnings.some((warning) => warning.includes('unmatched closing brace'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('malformed transition'))).toBe(true)
   })
 })
 
@@ -55,6 +80,18 @@ describe('class processor', () => {
     expect(parsed.data.edges.some((edge) => edge.label === 'owns')).toBe(true)
     expect(parsed.data.edges.length).toBeGreaterThanOrEqual(3)
   })
+
+  it('emits warnings for unsupported class statements', () => {
+    const parsed = parseClassDiagram(fixture('class-malformed.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.warnings.some((warning) => warning.includes('unsupported class statement'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('malformed class relation'))).toBe(true)
+  })
 })
 
 describe('ER processor', () => {
@@ -69,5 +106,17 @@ describe('ER processor', () => {
     expect(parsed.data.nodes.some((node) => node.id === 'CUSTOMER')).toBe(true)
     expect(parsed.data.edges.some((edge) => edge.style === 'dotted')).toBe(true)
     expect(parsed.data.edges.some((edge) => edge.label === 'contains')).toBe(true)
+  })
+
+  it('emits warnings for malformed ER statements', () => {
+    const parsed = parseErDiagram(fixture('er-malformed.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.warnings.some((warning) => warning.includes('unsupported ER statement'))).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.label === 'appears_in')).toBe(true)
   })
 })

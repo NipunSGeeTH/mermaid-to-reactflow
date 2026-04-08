@@ -91,7 +91,7 @@ export function parseClassDiagram(text: string): ParseResult {
       const rightChunk = colon === -1 ? rightWithLabel : rightWithLabel.slice(0, colon).trim()
       const label = colon === -1 ? undefined : rightWithLabel.slice(colon + 1).trim()
       const left = extractEntityName(leftChunk, 'last')
-      const right = extractEntityName(rightChunk, 'first')
+      const right = extractEntityName(rightChunk, 'last')
 
       if (!left || !right) {
         warnings.push(`Skipped malformed class relation at line ${index + 1}: ${line}`)

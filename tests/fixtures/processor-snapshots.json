@@ -1,0 +1,215 @@
+[
+  {
+    "fixture": "sequence.mmd",
+    "parser": "sequence",
+    "direction": "LR",
+    "nodeCount": 13,
+    "edgeCount": 16,
+    "warningCount": 0,
+    "nodeIds": [
+      "API",
+      "U",
+      "event_1",
+      "event_10",
+      "event_11",
+      "event_2",
+      "event_3",
+      "event_4",
+      "event_5",
+      "event_6",
+      "event_7",
+      "event_8",
+      "event_9"
+    ],
+    "edgeLabels": [
+      "Ping",
+      "Poll",
+      "Pong",
+      "Request data",
+      "Retry request",
+      "Return data"
+    ],
+    "edgeSummaries": [
+      "API->U:Pong",
+      "API->U:Return data",
+      "U->API:Ping",
+      "U->API:Poll",
+      "U->API:Request data",
+      "U->API:Retry request",
+      "event_1->event_2",
+      "event_1->event_4",
+      "event_1->event_6",
+      "event_10->event_11",
+      "event_2->event_3",
+      "event_4->event_5",
+      "event_6->event_7",
+      "event_6->event_8",
+      "event_8->event_10",
+      "event_8->event_9"
+    ],
+    "warnings": []
+  },
+  {
+    "fixture": "sequence-malformed.mmd",
+    "parser": "sequence",
+    "direction": "LR",
+    "nodeCount": 3,
+    "edgeCount": 1,
+    "warningCount": 4,
+    "nodeIds": [
+      "API",
+      "U",
+      "event_1"
+    ],
+    "edgeLabels": [
+      "missing declaration is okay"
+    ],
+    "edgeSummaries": [
+      "U->API:missing declaration is okay"
+    ],
+    "warnings": [
+      "Skipped unexpected and block marker at line 6",
+      "Skipped unexpected else block marker at line 3",
+      "Skipped unexpected end marker at line 5",
+      "Skipped unexpected end marker at line 7"
+    ]
+  },
+  {
+    "fixture": "state.mmd",
+    "parser": "state",
+    "direction": "TB",
+    "nodeCount": 8,
+    "edgeCount": 7,
+    "warningCount": 0,
+    "nodeIds": [
+      "Finished",
+      "Idle",
+      "Processing",
+      "Processing__Done",
+      "Processing__Queue",
+      "Processing__Running",
+      "start_end__Processing",
+      "start_end__root"
+    ],
+    "edgeLabels": [],
+    "edgeSummaries": [
+      "Finished->start_end__root",
+      "Idle->Processing",
+      "Processing->Finished",
+      "Processing__Queue->Processing__Running",
+      "Processing__Running->Processing__Done",
+      "start_end__Processing->Processing__Queue",
+      "start_end__root->Idle"
+    ],
+    "warnings": []
+  },
+  {
+    "fixture": "state-malformed.mmd",
+    "parser": "state",
+    "direction": "TB",
+    "nodeCount": 3,
+    "edgeCount": 1,
+    "warningCount": 3,
+    "nodeIds": [
+      "Processing",
+      "Processing__Queue",
+      "Processing__Running"
+    ],
+    "edgeLabels": [],
+    "edgeSummaries": [
+      "Processing__Queue->Processing__Running"
+    ],
+    "warnings": [
+      "Skipped malformed transition at line 3: Idle -->",
+      "Skipped unmatched closing brace at line 2",
+      "Skipped unmatched closing brace at line 7"
+    ]
+  },
+  {
+    "fixture": "class.mmd",
+    "parser": "class",
+    "direction": "LR",
+    "nodeCount": 3,
+    "edgeCount": 3,
+    "warningCount": 0,
+    "nodeIds": [
+      "Animal",
+      "Dog",
+      "Owner"
+    ],
+    "edgeLabels": [
+      "owns",
+      "references"
+    ],
+    "edgeSummaries": [
+      "Animal->Dog",
+      "Dog->Animal:references",
+      "Owner->Dog:owns"
+    ],
+    "warnings": []
+  },
+  {
+    "fixture": "class-malformed.mmd",
+    "parser": "class",
+    "direction": "LR",
+    "nodeCount": 2,
+    "edgeCount": 0,
+    "warningCount": 2,
+    "nodeIds": [
+      "Animal",
+      "Dog"
+    ],
+    "edgeLabels": [],
+    "edgeSummaries": [],
+    "warnings": [
+      "Skipped malformed class relation at line 4: Animal <|--",
+      "Skipped unsupported class statement at line 3: ???"
+    ]
+  },
+  {
+    "fixture": "er.mmd",
+    "parser": "er",
+    "direction": "LR",
+    "nodeCount": 4,
+    "edgeCount": 3,
+    "warningCount": 0,
+    "nodeIds": [
+      "CUSTOMER",
+      "ORDER",
+      "ORDER_ITEM",
+      "PRODUCT"
+    ],
+    "edgeLabels": [
+      "appears_in",
+      "contains",
+      "places"
+    ],
+    "edgeSummaries": [
+      "CUSTOMER->ORDER:places",
+      "ORDER->ORDER_ITEM:contains",
+      "PRODUCT->ORDER_ITEM:appears_in"
+    ],
+    "warnings": []
+  },
+  {
+    "fixture": "er-malformed.mmd",
+    "parser": "er",
+    "direction": "LR",
+    "nodeCount": 2,
+    "edgeCount": 1,
+    "warningCount": 1,
+    "nodeIds": [
+      "ORDER_ITEM",
+      "PRODUCT"
+    ],
+    "edgeLabels": [
+      "appears_in"
+    ],
+    "edgeSummaries": [
+      "ORDER_ITEM->PRODUCT:appears_in"
+    ],
+    "warnings": [
+      "Skipped unsupported ER statement at line 4: ???"
+    ]
+  }
+]
