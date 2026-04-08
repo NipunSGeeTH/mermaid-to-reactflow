@@ -19,6 +19,12 @@ const SAMPLE = `flowchart LR
   B -.->|invalid| D[Show error]
   C ==> E((React Flow))`
 
+const SAMPLE_SEQUENCE = `sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  U->>API: Request chart
+  API-->>U: Response with nodes`
+
 function setHeaderDirection(source: string, direction: 'TB' | 'LR' | 'RL' | 'BT') {
   const lines = source.split('\n')
   const firstContentLineIndex = lines.findIndex((line) => line.trim().length > 0)
@@ -72,30 +78,37 @@ function App() {
         <div>
           <p className="eyebrow">MVP</p>
           <h1>Mermaid to React Flow</h1>
-          <p className="subtitle">Paste Mermaid flowchart text and preview an interactive chart.</p>
+          <p className="subtitle">Paste Mermaid text and preview it as an interactive React Flow chart.</p>
         </div>
 
-        <div className="controls">
-          <span>Direction</span>
-          {(['TB', 'LR', 'RL', 'BT'] as const).map((direction) => (
-            <button
-              key={direction}
-              type="button"
-              onClick={() => setSource((current) => setHeaderDirection(current, direction))}
-            >
-              {direction}
-            </button>
-          ))}
-        </div>
+        {result.diagramType === 'flowchart' ? (
+          <div className="controls">
+            <span>Direction</span>
+            {(['TB', 'LR', 'RL', 'BT'] as const).map((direction) => (
+              <button
+                key={direction}
+                type="button"
+                onClick={() => setSource((current) => setHeaderDirection(current, direction))}
+              >
+                {direction}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </header>
 
       <section className="workspace">
         <div className="editor-pane">
           <div className="panel-header">
             <h2>Mermaid Input</h2>
-            <button type="button" onClick={() => setSource(SAMPLE)}>
-              Load sample
-            </button>
+            <div className="inline-buttons">
+              <button type="button" onClick={() => setSource(SAMPLE)}>
+                Flowchart sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_SEQUENCE)}>
+                Sequence sample
+              </button>
+            </div>
           </div>
           <textarea
             value={source}
@@ -118,6 +131,7 @@ function App() {
           <div className="panel-header">
             <h2>React Flow Preview</h2>
             <p>
+              Type: {result.diagramType} | 
               Nodes: {nodes.length} | Edges: {edges.length}
             </p>
           </div>

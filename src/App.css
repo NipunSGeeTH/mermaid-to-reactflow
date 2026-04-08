@@ -103,6 +103,12 @@ h2 {
   font-size: 0.9rem;
 }
 
+.inline-buttons {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
 textarea {
   flex: 1;
   min-height: 320px;
