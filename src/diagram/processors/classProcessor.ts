@@ -79,6 +79,26 @@ function pushClassMember(node: ParsedNode, member: string) {
   node.role = 'class'
 }
 
+function splitClassSignature(line: string) {
+  const signature = line.split(':')[0].replace(/^class\s+/i, '').trim()
+  const match = signature.match(/^([A-Za-z0-9_:-]+)(?:\s*\{(.+)\})?$/)
+  if (!match) {
+    return { name: '', inlineMembers: [] as string[] }
+  }
+
+  const inlineMembers = match[2]
+    ? match[2]
+        .split(';')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : []
+
+  return {
+    name: match[1],
+    inlineMembers,
+  }
+}
+
 function extractEntityName(fragment: string, pick: 'first' | 'last') {
   const tokens = Array.from(fragment.matchAll(/[A-Za-z_][A-Za-z0-9_:.-]*/g)).map((m) => m[0])
   if (tokens.length === 0) {
@@ -141,8 +161,13 @@ export function parseClassDiagram(text: string): ParseResult {
     }
 
     if (/^class\s+/i.test(line) && !line.includes(':')) {
-      const className = line.replace(/^class\s+/i, '').trim().replace(/\s*\{.*$/, '')
-      ensureClassNode(nodes, className)
+      const parsedClass = splitClassSignature(line)
+      if (parsedClass.name) {
+        const classNode = ensureClassNode(nodes, parsedClass.name)
+        for (const member of parsedClass.inlineMembers) {
+          pushClassMember(classNode, member)
+        }
+      }
       continue
     }
 
@@ -180,7 +205,7 @@ export function parseClassDiagram(text: string): ParseResult {
     }
 
     if (/^class\s+/i.test(line) || line.includes(':')) {
-      const ref = line.replace(/^class\s+/i, '').split(':')[0].trim().split(/\s+/)[0]
+      const ref = splitClassSignature(line).name || line.replace(/^class\s+/i, '').split(':')[0].trim().split(/\s+/)[0]
       if (ref) {
         ensureClassNode(nodes, ref)
         const memberPart = line.split(':').slice(1).join(':').trim()

@@ -43,13 +43,19 @@ function findMessageOperator(line: string) {
   return best
 }
 
-function createEventNode(nodes: Map<string, ParsedNode>, label: string, index: number) {
+function createEventNode(
+  nodes: Map<string, ParsedNode>,
+  label: string,
+  index: number,
+  meta?: ParsedNode['meta'],
+) {
   const id = `event_${index}`
   nodes.set(id, {
     id,
     label,
     shape: 'stadium',
     role: 'event',
+    meta,
   })
   return id
 }
@@ -97,6 +103,7 @@ export function parseSequenceDiagram(text: string): ParseResult {
         nodes,
         title ? `${keyword.toUpperCase()}: ${title}` : keyword.toUpperCase(),
         eventCounter,
+        { kind: 'block', blockType: keyword, rowIndex: eventCounter },
       )
       linkToTimeline(blockNodeId, 'thick')
       blockStack.push({ id: blockNodeId, type: keyword })
@@ -117,6 +124,7 @@ export function parseSequenceDiagram(text: string): ParseResult {
         nodes,
         title ? `${branchStart[1].toUpperCase()}: ${title}` : branchStart[1].toUpperCase(),
         eventCounter,
+        { kind: 'branch', branchType: branchStart[1].toLowerCase(), rowIndex: eventCounter },
       )
       edges.push({
         id: `seq-branch-${currentBlock.id}-${branchNodeId}-${edges.length + 1}`,
@@ -177,7 +185,14 @@ export function parseSequenceDiagram(text: string): ParseResult {
 
     eventCounter += 1
     const summary = label ? `${source} ${op.op} ${target}: ${label}` : `${source} ${op.op} ${target}`
-    const messageNodeId = createEventNode(nodes, summary, eventCounter)
+    const messageNodeId = createEventNode(nodes, summary, eventCounter, {
+      kind: 'message',
+      rowIndex: eventCounter,
+      source,
+      target,
+      direction: op.op,
+      label: label || '',
+    })
     linkToTimeline(messageNodeId, 'dotted')
 
     edges.push({

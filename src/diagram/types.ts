@@ -16,6 +16,7 @@ export type ParsedNode = {
   role?: NodeRole
   sections?: NodeSection[]
   parentId?: string
+  meta?: Record<string, string | number | boolean | undefined>
 }
 
 export type ParsedEdge = {
@@ -24,6 +25,7 @@ export type ParsedEdge = {
   target: string
   style: 'solid' | 'dotted' | 'thick'
   label?: string
+  meta?: Record<string, string | number | boolean | undefined>
 }
 
 export type ParsedFlowchart = {

@@ -44,6 +44,17 @@ function pushEntityField(node: ParsedNode, field: string) {
   node.role = 'entity'
 }
 
+function parseFieldLine(line: string) {
+  const cleaned = line.replace(/\s+/g, ' ').trim()
+  const fieldMatch = cleaned.match(/^([A-Za-z0-9_:-]+)\s+([A-Za-z0-9_:-]+)(?:\s+(PK|FK|UK))?$/i)
+  if (fieldMatch) {
+    const [, type, name, key] = fieldMatch
+    return `${name}: ${type}${key ? ` ${key.toUpperCase()}` : ''}`
+  }
+
+  return cleaned
+}
+
 export function parseErDiagram(text: string): ParseResult {
   const lines = text.replace(/\r/g, '').split('\n')
   const nodes = new Map<string, ParsedNode>()
@@ -74,7 +85,7 @@ export function parseErDiagram(text: string): ParseResult {
     if (activeEntityId && !line.includes('|') && !line.includes('--') && !line.includes('..')) {
       const node = nodes.get(activeEntityId)
       if (node) {
-        pushEntityField(node, line)
+        pushEntityField(node, parseFieldLine(line))
       }
       continue
     }

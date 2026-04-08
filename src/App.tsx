@@ -13,7 +13,8 @@ import 'reactflow/dist/style.css'
 import { ClassNode } from './diagram/ClassNode'
 import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
-import { SequenceLaneNode } from './diagram/SequenceLaneNode'
+import { SequenceMessageNode } from './diagram/SequenceMessageNode'
+import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
@@ -22,8 +23,8 @@ import './App.css'
 
 const nodeTypes = {
   diagramNode: DiagramNode,
-  sequenceLaneNode: SequenceLaneNode,
-  sequenceEventNode: SequenceLaneNode,
+  sequenceParticipantNode: SequenceParticipantNode,
+  sequenceMessageNode: SequenceMessageNode,
   stateNode: StateNode,
   stateGroupNode: StateGroupNode,
   classNode: ClassNode,

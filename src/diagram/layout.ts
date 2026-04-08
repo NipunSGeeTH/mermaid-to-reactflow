@@ -14,8 +14,94 @@ const STATE_CHILD_GAP = 16
 const STATE_PADDING = 20
 const STATE_HEADER_HEIGHT = 42
 
-function getChildren(nodes: ParsedNode[], parentId?: string) {
-  return nodes.filter((node) => (node.parentId || undefined) === (parentId || undefined))
+const SEQUENCE_LEFT_MARGIN = 90
+const SEQUENCE_PARTICIPANT_GAP = 260
+const SEQUENCE_HEADER_HEIGHT = 110
+const SEQUENCE_MESSAGE_GAP = 92
+const SEQUENCE_PARTICIPANT_WIDTH = 180
+const SEQUENCE_MESSAGE_HEIGHT = 62
+
+function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType): LayoutResult {
+  const participants = parsed.nodes.filter((node) => node.role === 'participant')
+  const messages = parsed.nodes.filter((node) => node.role === 'event')
+  const participantCenters = participants.map((_, index) => SEQUENCE_LEFT_MARGIN + index * SEQUENCE_PARTICIPANT_GAP)
+  const diagramWidth = Math.max(
+    SEQUENCE_LEFT_MARGIN * 2 + Math.max(participantCenters.at(-1) || 0, 0) + 80,
+    420,
+  )
+  const diagramHeight = SEQUENCE_HEADER_HEIGHT + messages.length * SEQUENCE_MESSAGE_GAP + 120
+
+  const participantNodes: Node[] = participants.map((participant, index) => ({
+    id: participant.id,
+    type: 'sequenceParticipantNode',
+    data: {
+      label: participant.label,
+      diagramType,
+      role: participant.role,
+      participantIndex: index,
+      participantCount: participants.length,
+      centerX: participantCenters[index],
+      diagramWidth,
+      diagramHeight,
+    },
+    position: {
+      x: participantCenters[index] - SEQUENCE_PARTICIPANT_WIDTH / 2,
+      y: 0,
+    },
+    style: {
+      width: SEQUENCE_PARTICIPANT_WIDTH,
+      height: diagramHeight,
+      background: 'transparent',
+      border: 'none',
+      padding: 0,
+    },
+  }))
+
+  const messageNodes: Node[] = messages.map((message, index) => {
+    const meta = message.meta || {}
+    const sourceIndex = Math.max(0, participants.findIndex((participant) => participant.id === meta.source))
+    const targetIndex = Math.max(0, participants.findIndex((participant) => participant.id === meta.target))
+    const sourceCenter = participantCenters[sourceIndex] ?? participantCenters[0] ?? SEQUENCE_LEFT_MARGIN
+    const targetCenter = participantCenters[targetIndex] ?? participantCenters.at(-1) ?? SEQUENCE_LEFT_MARGIN
+    const left = Math.min(sourceCenter, targetCenter) - 50
+    const width = Math.max(Math.abs(targetCenter - sourceCenter) + 100, 180)
+
+    return {
+      id: message.id,
+      type: 'sequenceMessageNode',
+      data: {
+        label: message.label,
+        diagramType,
+        role: message.role,
+        kind: meta.kind || 'message',
+        rowIndex: meta.rowIndex || index + 1,
+        sourceIndex: sourceIndex < 0 ? 0 : sourceIndex,
+        targetIndex: targetIndex < 0 ? 0 : targetIndex,
+        sourceCenter,
+        targetCenter,
+        participantCenters,
+        participantCount: participants.length,
+        diagramWidth,
+      },
+      position: {
+        x: Math.max(left, 0),
+        y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP,
+      },
+      style: {
+        width: Math.max(width, 180),
+        height: SEQUENCE_MESSAGE_HEIGHT,
+        background: 'transparent',
+        border: 'none',
+        padding: 0,
+      },
+    }
+  })
+
+  return { nodes: [...participantNodes, ...messageNodes], edges: [] }
+}
+
+function getTopLevelChildren(nodes: ParsedNode[], parentId: string) {
+  return nodes.filter((node) => node.parentId === parentId)
 }
 
 function buildStateNodeSizes(nodes: ParsedNode[]) {
@@ -29,7 +115,7 @@ function buildStateNodeSizes(nodes: ParsedNode[]) {
 
     let size: NodeSize
     if (node.role === 'stateGroup') {
-      const children = getChildren(nodes, node.id)
+      const children = getTopLevelChildren(nodes, node.id)
       const childSizes = children.map(measure)
       const width = Math.max(
         220,
@@ -88,7 +174,7 @@ function layoutStateNodes(parsed: ParsedFlowchart, diagramType: DiagramType, the
       return
     }
 
-    const children = getChildren(parsed.nodes, parentId)
+    const children = getTopLevelChildren(parsed.nodes, parentId)
     const parentSize = sizeMap.get(parentId) || { width: 220, height: 86 }
     let cursorY = STATE_HEADER_HEIGHT + STATE_PADDING
 
@@ -104,6 +190,7 @@ function layoutStateNodes(parsed: ParsedFlowchart, diagramType: DiagramType, the
           shape: child.shape,
           diagramType,
           role: child.role,
+          childCount: child.role === 'stateGroup' ? getTopLevelChildren(parsed.nodes, child.id).length : undefined,
         },
         position: { x, y },
         parentId: parent.id,
@@ -140,6 +227,7 @@ function layoutStateNodes(parsed: ParsedFlowchart, diagramType: DiagramType, the
         shape: node.shape,
         diagramType,
         role: node.role,
+        childCount: node.role === 'stateGroup' ? getTopLevelChildren(parsed.nodes, node.id).length : undefined,
       },
       position: {
         x: position.x - size.width / 2,
@@ -185,14 +273,6 @@ function layoutStateNodes(parsed: ParsedFlowchart, diagramType: DiagramType, the
 function getNodeSize(node: ParsedNode, diagramType: DiagramType): NodeSize {
   const sectionCount = node.sections?.reduce((count, section) => count + section.items.length, 0) || 0
 
-  if (diagramType === 'sequenceDiagram') {
-    if (node.role === 'participant') {
-      return { width: 180, height: 320 }
-    }
-
-    return { width: 210, height: 54 }
-  }
-
   if (diagramType === 'stateDiagram') {
     if (node.id.startsWith('start_end__')) {
       return { width: 60, height: 60 }
@@ -218,11 +298,7 @@ function getNodeSize(node: ParsedNode, diagramType: DiagramType): NodeSize {
   return { width: 180, height: 56 }
 }
 
-function getNodeType(node: ParsedNode, diagramType: DiagramType): string {
-  if (diagramType === 'sequenceDiagram') {
-    return node.role === 'event' ? 'sequenceEventNode' : 'sequenceLaneNode'
-  }
-
+function getNodeType(diagramType: DiagramType): string {
   if (diagramType === 'stateDiagram') {
     return 'stateNode'
   }
@@ -245,6 +321,10 @@ export function buildReactFlowState(
   nodes: Node[]
   edges: Edge[]
 } {
+  if (diagramType === 'sequenceDiagram') {
+    return layoutSequenceNodes(parsed, diagramType)
+  }
+
   if (diagramType === 'stateDiagram') {
     return layoutStateNodes(parsed, diagramType)
   }
@@ -276,7 +356,7 @@ export function buildReactFlowState(
     const position = graph.node(node.id)
     return {
       id: node.id,
-      type: getNodeType(node, diagramType),
+      type: getNodeType(diagramType),
       data: {
         label: node.label,
         shape: node.shape,
@@ -291,14 +371,7 @@ export function buildReactFlowState(
       style: {
         width: size.width,
         height: size.height,
-        borderRadius:
-          diagramType === 'sequenceDiagram'
-            ? 18
-            : node.shape === 'circle'
-              ? 999
-              : node.shape === 'round'
-                ? 16
-                : theme.nodeRadius,
+        borderRadius: node.shape === 'circle' ? 999 : node.shape === 'round' ? 16 : theme.nodeRadius,
         borderColor: theme.border,
         background: diagramType === 'flowchart' ? theme.surface : 'transparent',
         borderWidth: diagramType === 'flowchart' ? 2 : 0,
@@ -311,14 +384,12 @@ export function buildReactFlowState(
   const edges: Edge[] = parsed.edges.map((edge) => {
     const style: Edge['style'] = {
       stroke: theme.edge,
-      strokeWidth: diagramType === 'sequenceDiagram' ? 2.4 : edge.style === 'thick' ? 2.8 : 1.8,
+      strokeWidth: edge.style === 'thick' ? 2.8 : 1.8,
       strokeDasharray: edge.style === 'dotted' ? '5 4' : undefined,
     }
 
     const edgeType =
-      diagramType === 'sequenceDiagram'
-        ? 'step'
-        : diagramType === 'classDiagram'
+      diagramType === 'classDiagram'
           ? 'bezier'
           : diagramType === 'erDiagram'
             ? 'straight'
