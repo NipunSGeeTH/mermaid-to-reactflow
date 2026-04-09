@@ -1,0 +1,20 @@
+gitGraph
+  commit id: "initial"
+  commit id: "feat: auth"
+  branch develop
+  commit id: "chore: deps"
+  commit id: "feat: api"
+  checkout main
+  commit id: "v1.0"
+  merge develop
+  branch bugfix
+  commit id: "fix: auth-bug"
+  checkout main
+  merge bugfix
+  commit id: "v1.0.1"
+  checkout develop
+  commit id: "feat: cache"
+  commit id: "refactor: code"
+  checkout main
+  merge develop
+  commit id: "v1.1" tag: "release"

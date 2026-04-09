@@ -1,0 +1,20 @@
+c4diagram
+  person User "End User" "Uses the system"
+  system WebApp "Web Application" "Main product"
+  system AuthService "Auth Service" "Handles authentication"
+  system Database "Database" "Stores data"
+
+  rel User -> WebApp "Uses"
+  rel WebApp -> AuthService "Authenticates via"
+  rel AuthService -> Database "Queries"
+  rel WebApp -> Database "Reads/Writes"
+
+  boundary "Microservices" as ms
+    container API "REST API" "Node.js" "Handles requests"
+    container Cache "Cache Layer" "Redis" "Speeds up queries"
+    container Queue "Message Queue" "RabbitMQ" "Async processing"
+  end
+
+  rel API -> Cache "Uses for caching"
+  rel API -> Queue "Publishes to"
+  rel User -> API "Calls directly"
