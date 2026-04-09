@@ -7,8 +7,8 @@ type SequenceNodeData = {
   role?: 'participant' | 'event'
 }
 
-export function SequenceLaneNode({ data }: NodeProps<SequenceNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function SequenceLaneNode({ data, id }: NodeProps<SequenceNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const isEvent = data.role === 'event'
 
   return (

@@ -1,20 +1,23 @@
 import { type NodeProps } from 'reactflow'
+import { getDiagramTheme } from './diagramTheme'
 
 type FlowGroupNodeData = {
   label: string
   diagramType: 'flowchart'
 }
 
-export function FlowGroupNode({ data }: NodeProps<FlowGroupNodeData>) {
+export function FlowGroupNode({ data, id }: NodeProps<FlowGroupNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
+
   return (
     <div
       style={{
         width: '100%',
         height: '100%',
         borderRadius: 18,
-        border: '1px solid #47556966',
-        background: 'linear-gradient(180deg, #dbeafe, rgba(255,255,255,0.9))',
-        boxShadow: 'inset 0 1px 0 #ffffff, inset 0 0 0 1px #2563eb26, 0 10px 18px -16px #1e40af',
+        border: `1px solid ${theme.border}66`,
+        background: `linear-gradient(180deg, ${theme.accentSoft}, rgba(255,255,255,0.9))`,
+        boxShadow: `inset 0 1px 0 #ffffff, inset 0 0 0 1px ${theme.accent}26, 0 10px 18px -16px ${theme.border}`,
         pointerEvents: 'auto',
         cursor: 'grab',
         position: 'relative',
@@ -31,9 +34,9 @@ export function FlowGroupNode({ data }: NodeProps<FlowGroupNodeData>) {
           gap: '0.42rem',
           padding: '0.3rem 0.62rem',
           borderRadius: 999,
-          border: '1px solid #1e40af',
+          border: `1px solid ${theme.border}`,
           background: '#ffffff',
-          color: '#1e3a8a',
+          color: theme.border,
           fontSize: '0.68rem',
           fontWeight: 900,
           letterSpacing: '0.05em',

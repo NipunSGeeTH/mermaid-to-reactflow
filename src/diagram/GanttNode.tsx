@@ -15,9 +15,9 @@ type GanttNodeData = {
   startDate?: string
 }
 
-export function GanttNode({ data }: NodeProps<GanttNodeData>) {
+export function GanttNode({ data, id }: NodeProps<GanttNodeData>) {
   const [isHovered, setIsHovered] = useState(false)
-  const theme = getDiagramTheme(data.diagramType)
+  const theme = getDiagramTheme(data.diagramType, id)
   const isCritical = data.critical || false
   const isActive = data.active || false
   const isDone = data.done || false

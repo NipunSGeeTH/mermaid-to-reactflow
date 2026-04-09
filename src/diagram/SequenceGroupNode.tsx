@@ -7,8 +7,8 @@ type SequenceGroupNodeData = {
   participantCount: number
 }
 
-export function SequenceGroupNode({ data }: NodeProps<SequenceGroupNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function SequenceGroupNode({ data, id }: NodeProps<SequenceGroupNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
 
   return (
     <div

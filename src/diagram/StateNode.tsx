@@ -7,8 +7,8 @@ type StateNodeData = {
   role?: 'state'
 }
 
-export function StateNode({ data }: NodeProps<StateNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function StateNode({ data, id }: NodeProps<StateNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const isStartEnd = data.label === '[*]'
   const startEndLabel = 'Start / End'
 

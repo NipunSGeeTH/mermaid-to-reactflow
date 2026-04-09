@@ -7,8 +7,8 @@ type EntityNodeData = {
   sections?: Array<{ title: string; items: string[] }>
 }
 
-export function EntityNode({ data }: NodeProps<EntityNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function EntityNode({ data, id }: NodeProps<EntityNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const fields = data.sections?.find((section) => section.title === 'Fields')?.items || []
 
   return (

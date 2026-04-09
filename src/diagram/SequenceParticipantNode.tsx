@@ -51,8 +51,8 @@ function mixHexColors(base: string, target: string, amount: number) {
   )
 }
 
-export function SequenceParticipantNode({ data }: NodeProps<SequenceParticipantNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function SequenceParticipantNode({ data, id }: NodeProps<SequenceParticipantNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const lifeline = getParticipantLifelineBounds(data.diagramHeight, data.lifecycleMarkers)
   const hasGroup = Boolean(data.groupLabel)
 

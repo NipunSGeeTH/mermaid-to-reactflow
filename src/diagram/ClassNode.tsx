@@ -7,8 +7,8 @@ type ClassNodeData = {
   sections?: Array<{ title: string; items: string[] }>
 }
 
-export function ClassNode({ data }: NodeProps<ClassNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function ClassNode({ data, id }: NodeProps<ClassNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const attributes = data.sections?.find((section) => section.title === 'Attributes')?.items || []
   const methods = data.sections?.find((section) => section.title === 'Methods')?.items || []
 

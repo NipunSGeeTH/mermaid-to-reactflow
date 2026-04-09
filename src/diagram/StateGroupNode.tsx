@@ -8,8 +8,8 @@ type StateGroupNodeData = {
   childCount?: number
 }
 
-export function StateGroupNode({ data }: NodeProps<StateGroupNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function StateGroupNode({ data, id }: NodeProps<StateGroupNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const laneCount = Math.max(data.childCount || 0, 2)
 
   return (

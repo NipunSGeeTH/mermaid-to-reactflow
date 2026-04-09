@@ -27,8 +27,8 @@ type SequenceMessageNodeData = {
   blockTitle?: string
 }
 
-export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function SequenceMessageNode({ data, id }: NodeProps<SequenceMessageNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
   const direction = String(data.direction || '')
   const messageLabel = data.kind === 'message' ? data.label.trim() : data.label
   const left = Math.min(data.sourceCenter, data.targetCenter)

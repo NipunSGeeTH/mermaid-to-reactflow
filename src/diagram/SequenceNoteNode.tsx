@@ -9,8 +9,8 @@ type SequenceNoteNodeData = {
   anchorLabels: string[]
 }
 
-export function SequenceNoteNode({ data }: NodeProps<SequenceNoteNodeData>) {
-  const theme = getDiagramTheme(data.diagramType)
+export function SequenceNoteNode({ data, id }: NodeProps<SequenceNoteNodeData>) {
+  const theme = getDiagramTheme(data.diagramType, id)
 
   return (
     <div

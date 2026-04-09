@@ -135,9 +135,9 @@ function getHandleStyle(shape: NodeShape, side: 'top' | 'right' | 'bottom' | 'le
   }
 }
 
-export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
+export function DiagramNode({ data, id }: NodeProps<DiagramNodeData>) {
   const [isHovered, setIsHovered] = useState(false)
-  const theme = getDiagramTheme(data.diagramType)
+  const theme = getDiagramTheme(data.diagramType, id)
   const shape = data.shape || 'rect'
   const shapeRadius = SHAPE_RADIUS[shape] ?? theme.nodeRadius
   const clipPath = getShapeClipPath(shape)

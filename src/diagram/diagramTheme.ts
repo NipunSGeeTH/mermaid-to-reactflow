@@ -11,6 +11,19 @@ export type DiagramTheme = {
   nodeRadius: number
 }
 
+export type ThemePreset = 'classic' | 'ocean' | 'sunset' | 'forest' | 'mono'
+export type ThemeColorMode = 'unified' | 'perObject'
+
+type ThemePalette = {
+  label: string
+  accent: string
+  accentSoft: string
+  border: string
+  surface: string
+  edge: string
+  shadow: string
+}
+
 const THEMES: Record<string, DiagramTheme> = {
   flowchart: {
     name: 'Flowchart',
@@ -84,30 +97,183 @@ const THEMES: Record<string, DiagramTheme> = {
   },
 }
 
-export function getDiagramTheme(diagramType: DiagramType): DiagramTheme {
+const PRESET_PALETTES: Record<ThemePreset, ThemePalette> = {
+  classic: {
+    label: 'Classic',
+    accent: '#2563eb',
+    accentSoft: '#dbeafe',
+    border: '#1e3a8a',
+    surface: '#eff6ff',
+    edge: '#1e293b',
+    shadow: 'rgba(37, 99, 235, 0.16)',
+  },
+  ocean: {
+    label: 'Ocean',
+    accent: '#0f766e',
+    accentSoft: '#ccfbf1',
+    border: '#115e59',
+    surface: '#f0fdfa',
+    edge: '#134e4a',
+    shadow: 'rgba(15, 118, 110, 0.16)',
+  },
+  sunset: {
+    label: 'Sunset',
+    accent: '#ea580c',
+    accentSoft: '#ffedd5',
+    border: '#9a3412',
+    surface: '#fff7ed',
+    edge: '#7c2d12',
+    shadow: 'rgba(234, 88, 12, 0.18)',
+  },
+  forest: {
+    label: 'Forest',
+    accent: '#16a34a',
+    accentSoft: '#dcfce7',
+    border: '#166534',
+    surface: '#f0fdf4',
+    edge: '#14532d',
+    shadow: 'rgba(22, 163, 74, 0.16)',
+  },
+  mono: {
+    label: 'Monochrome',
+    accent: '#334155',
+    accentSoft: '#e2e8f0',
+    border: '#1f2937',
+    surface: '#f8fafc',
+    edge: '#111827',
+    shadow: 'rgba(51, 65, 85, 0.16)',
+  },
+}
+
+let activeThemePreset: ThemePreset = 'classic'
+let activeThemeColorMode: ThemeColorMode = 'unified'
+
+const OBJECT_ACCENTS = [
+  '#2563eb',
+  '#0f766e',
+  '#ea580c',
+  '#16a34a',
+  '#9333ea',
+  '#dc2626',
+  '#0891b2',
+  '#ca8a04',
+]
+
+function hexToRgb(hex: string) {
+  const normalized = hex.replace('#', '')
+  const value = normalized.length === 3 ? normalized.split('').map((part) => part + part).join('') : normalized
+  const numeric = Number.parseInt(value, 16)
+
+  return {
+    r: (numeric >> 16) & 255,
+    g: (numeric >> 8) & 255,
+    b: numeric & 255,
+  }
+}
+
+function rgbToHex(red: number, green: number, blue: number) {
+  return `#${[red, green, blue]
+    .map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
+function mixHexColors(base: string, target: string, amount: number) {
+  const left = hexToRgb(base)
+  const right = hexToRgb(target)
+
+  return rgbToHex(
+    left.r + (right.r - left.r) * amount,
+    left.g + (right.g - left.g) * amount,
+    left.b + (right.b - left.b) * amount,
+  )
+}
+
+function hashString(value: string) {
+  let hash = 5381
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 33) ^ value.charCodeAt(index)
+  }
+  return hash >>> 0
+}
+
+export function getThemePresetOptions() {
+  return (Object.keys(PRESET_PALETTES) as ThemePreset[]).map((key) => ({
+    value: key,
+    label: PRESET_PALETTES[key].label,
+  }))
+}
+
+export function setThemePreset(preset: ThemePreset) {
+  activeThemePreset = preset
+}
+
+export function getThemeColorModeOptions() {
+  return [
+    { value: 'unified' as const, label: 'Unified colors' },
+    { value: 'perObject' as const, label: 'Different object colors' },
+  ]
+}
+
+export function setThemeColorMode(mode: ThemeColorMode) {
+  activeThemeColorMode = mode
+}
+
+function applyPreset(theme: DiagramTheme): DiagramTheme {
+  const palette = PRESET_PALETTES[activeThemePreset]
+
+  return {
+    ...theme,
+    name: `${theme.name} - ${palette.label}`,
+    accent: palette.accent,
+    accentSoft: palette.accentSoft,
+    border: palette.border,
+    surface: palette.surface,
+    edge: palette.edge,
+    shadow: palette.shadow,
+  }
+}
+
+function applyObjectColor(baseTheme: DiagramTheme, objectKey?: string): DiagramTheme {
+  if (activeThemeColorMode !== 'perObject' || !objectKey) {
+    return baseTheme
+  }
+
+  const accent = OBJECT_ACCENTS[hashString(objectKey) % OBJECT_ACCENTS.length]
+  const accentSoft = mixHexColors(accent, '#ffffff', 0.82)
+  const border = mixHexColors(accent, '#111827', 0.42)
+  const surface = mixHexColors(accent, '#ffffff', 0.92)
+  const edge = mixHexColors(accent, '#0f172a', 0.54)
+  const { r, g, b } = hexToRgb(accent)
+
+  return {
+    ...baseTheme,
+    accent,
+    accentSoft,
+    border,
+    surface,
+    edge,
+    shadow: `rgba(${r}, ${g}, ${b}, 0.18)`,
+  }
+}
+
+export function getDiagramTheme(diagramType: DiagramType, objectKey?: string): DiagramTheme {
+  let baseTheme: DiagramTheme
+
   if (diagramType === 'flowchart') {
-    return THEMES.flowchart
+    baseTheme = applyPreset(THEMES.flowchart)
+  } else if (diagramType === 'sequenceDiagram') {
+    baseTheme = applyPreset(THEMES.sequenceDiagram)
+  } else if (diagramType === 'stateDiagram') {
+    baseTheme = applyPreset(THEMES.stateDiagram)
+  } else if (diagramType === 'classDiagram') {
+    baseTheme = applyPreset(THEMES.classDiagram)
+  } else if (diagramType === 'erDiagram') {
+    baseTheme = applyPreset(THEMES.erDiagram)
+  } else if (diagramType === 'gantt') {
+    baseTheme = applyPreset(THEMES.gantt)
+  } else {
+    baseTheme = applyPreset(THEMES.generic)
   }
 
-  if (diagramType === 'sequenceDiagram') {
-    return THEMES.sequenceDiagram
-  }
-
-  if (diagramType === 'stateDiagram') {
-    return THEMES.stateDiagram
-  }
-
-  if (diagramType === 'classDiagram') {
-    return THEMES.classDiagram
-  }
-
-  if (diagramType === 'erDiagram') {
-    return THEMES.erDiagram
-  }
-
-  if (diagramType === 'gantt') {
-    return THEMES.gantt
-  }
-
-  return THEMES.generic
+  return applyObjectColor(baseTheme, objectKey)
 }
