@@ -90,4 +90,30 @@ describe('sequence box groups', () => {
       (downstreamGroup?.style as { width?: number }).width ?? 0,
     )
   })
+
+  it('matches group lane geometry for complex multi-box fixtures', () => {
+    const parsed = parseSequenceDiagram(fixture('sequence-box-complex.mmd'))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const { nodes } = buildReactFlowState(parsed.data, 'sequenceDiagram')
+    const geometry = nodes
+      .filter((node) => node.type === 'sequenceGroupNode')
+      .map((node) => ({
+        id: node.id,
+        label: (node.data as { label?: string }).label,
+        participantCount: (node.data as { participantCount?: number }).participantCount,
+        startIndex: (node.data as { startIndex?: number }).startIndex,
+        endIndex: (node.data as { endIndex?: number }).endIndex,
+        x: Math.round((node.position?.x || 0) * 100) / 100,
+        y: Math.round((node.position?.y || 0) * 100) / 100,
+        width: Math.round(Number((node.style as { width?: number }).width || 0) * 100) / 100,
+        height: Math.round(Number((node.style as { height?: number }).height || 0) * 100) / 100,
+      }))
+      .sort((left, right) => String(left.label).localeCompare(String(right.label)))
+
+    expect(geometry).toMatchSnapshot()
+  })
 })

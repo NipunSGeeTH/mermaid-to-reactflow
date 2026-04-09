@@ -1,0 +1,24 @@
+sequenceDiagram
+  box Client Side
+    participant U as User
+    participant UI as Frontend
+  end
+  box Service Mesh
+    participant API as API Gateway
+    participant SVC as Render Service
+    participant CACHE as Cache
+  end
+  box Data Tier
+    participant DB as Primary DB
+  end
+
+  U->>UI: Open chart
+  UI->>API: Request topology
+  API->>SVC: Build layout
+  SVC->>CACHE: Lookup draft
+  CACHE-->>SVC: Cache miss
+  SVC->>DB: Fetch entities
+  DB-->>SVC: Entity rows
+  SVC-->>API: Graph response
+  API-->>UI: Deliver diagram
+  UI-->>U: Paint canvas

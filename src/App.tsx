@@ -3,6 +3,7 @@ import ReactFlow, {
   Background,
   Controls,
   MiniMap,
+  type Node,
   reconnectEdge,
   useEdgesState,
   useNodesState,
@@ -166,8 +167,110 @@ function groupWarnings(warnings: string[]): WarningGroup[] {
   return Array.from(grouped.values())
 }
 
+function applySequenceGroupVisibility(
+  nodes: Node[],
+  edges: Edge[],
+  collapsedGroups: Set<string>,
+  onToggleGroup: (label: string) => void,
+): { nodes: Node[]; edges: Edge[] } {
+  if (collapsedGroups.size === 0) {
+    return {
+      nodes: nodes.map((node) => {
+        if (node.type !== 'sequenceGroupNode') {
+          return node
+        }
+
+        const data = (node.data || {}) as { label?: string }
+        const label = String(data.label || '')
+        return {
+          ...node,
+          data: {
+            ...data,
+            collapsed: false,
+            onToggle: () => onToggleGroup(label),
+          },
+        }
+      }),
+      edges,
+    }
+  }
+
+  const hiddenParticipantIds = new Set<string>()
+  const hiddenNodeIds = new Set<string>()
+
+  nodes.forEach((node) => {
+    if (node.type !== 'sequenceParticipantNode') {
+      return
+    }
+
+    const data = (node.data || {}) as { groupLabel?: string }
+    const groupLabel = String(data.groupLabel || '')
+    if (!groupLabel || !collapsedGroups.has(groupLabel)) {
+      return
+    }
+
+    hiddenParticipantIds.add(node.id)
+    hiddenNodeIds.add(node.id)
+  })
+
+  const collapsedNodes = nodes.map((node) => {
+    if (node.type === 'sequenceGroupNode') {
+      const data = (node.data || {}) as { label?: string }
+      const label = String(data.label || '')
+      return {
+        ...node,
+        data: {
+          ...data,
+          collapsed: collapsedGroups.has(label),
+          onToggle: () => onToggleGroup(label),
+        },
+      }
+    }
+
+    if (node.type === 'sequenceMessageNode' || node.type === 'sequenceNoteNode') {
+      const data = (node.data || {}) as { sourceId?: string; targetId?: string; anchorIds?: string[] }
+      const sourceId = String(data.sourceId || '')
+      const targetId = String(data.targetId || '')
+      const anchorIds = Array.isArray(data.anchorIds) ? data.anchorIds : []
+      const isHidden =
+        (sourceId && hiddenParticipantIds.has(sourceId)) ||
+        (targetId && hiddenParticipantIds.has(targetId)) ||
+        anchorIds.some((anchorId) => hiddenParticipantIds.has(anchorId))
+
+      if (isHidden) {
+        hiddenNodeIds.add(node.id)
+      }
+
+      return {
+        ...node,
+        hidden: isHidden,
+      }
+    }
+
+    if (node.type === 'sequenceParticipantNode') {
+      return {
+        ...node,
+        hidden: hiddenParticipantIds.has(node.id),
+      }
+    }
+
+    return node
+  })
+
+  const collapsedEdges = edges.map((edge) => ({
+    ...edge,
+    hidden: hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target),
+  }))
+
+  return {
+    nodes: collapsedNodes,
+    edges: collapsedEdges,
+  }
+}
+
 function App() {
   const [source, setSource] = useState(SAMPLE)
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
   const [lastGoodResult, setLastGoodResult] = useState<PipelineResult>(() =>
     buildDiagramFromMermaid(SAMPLE),
   )
@@ -181,15 +284,80 @@ function App() {
   }, [result])
 
   const activeResult = result.error ? lastGoodResult : result
-  const theme = getDiagramTheme(activeResult.diagramType)
-  const groupedWarnings = useMemo(() => groupWarnings(result.warnings), [result.warnings])
-  const [nodes, setNodes, onNodesChange] = useNodesState(activeResult.nodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState(activeResult.edges)
+  const toggleGroup = useCallback((label: string) => {
+    if (!label) {
+      return
+    }
+
+    setCollapsedGroups((current) => {
+      const next = new Set(current)
+      if (next.has(label)) {
+        next.delete(label)
+      } else {
+        next.add(label)
+      }
+      return next
+    })
+  }, [])
 
   useEffect(() => {
-    setNodes(activeResult.nodes)
-    setEdges(activeResult.edges)
-  }, [activeResult, setEdges, setNodes])
+    if (activeResult.diagramType !== 'sequenceDiagram') {
+      setCollapsedGroups((current) => (current.size === 0 ? current : new Set()))
+      return
+    }
+
+    const availableLabels = new Set(
+      activeResult.nodes
+        .filter((node) => node.type === 'sequenceGroupNode')
+        .map((node) => String((node.data as { label?: string } | undefined)?.label || ''))
+        .filter(Boolean),
+    )
+
+    setCollapsedGroups((current) => {
+      const filtered = new Set(Array.from(current).filter((label) => availableLabels.has(label)))
+      if (filtered.size === current.size) {
+        let unchanged = true
+        for (const label of filtered) {
+          if (!current.has(label)) {
+            unchanged = false
+            break
+          }
+        }
+        if (unchanged) {
+          return current
+        }
+      }
+      return filtered
+    })
+  }, [activeResult])
+
+  const displayResult = useMemo(() => {
+    if (activeResult.diagramType !== 'sequenceDiagram') {
+      return activeResult
+    }
+
+    const projected = applySequenceGroupVisibility(
+      activeResult.nodes,
+      activeResult.edges,
+      collapsedGroups,
+      toggleGroup,
+    )
+
+    return {
+      ...activeResult,
+      ...projected,
+    }
+  }, [activeResult, collapsedGroups, toggleGroup])
+
+  const theme = getDiagramTheme(activeResult.diagramType)
+  const groupedWarnings = useMemo(() => groupWarnings(result.warnings), [result.warnings])
+  const [nodes, setNodes, onNodesChange] = useNodesState(displayResult.nodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(displayResult.edges)
+
+  useEffect(() => {
+    setNodes(displayResult.nodes)
+    setEdges(displayResult.edges)
+  }, [displayResult, setEdges, setNodes])
 
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {

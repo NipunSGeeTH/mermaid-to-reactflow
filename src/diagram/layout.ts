@@ -40,6 +40,7 @@ type SequenceLifecycleMarker = {
 type SequenceParticipantGroup = {
   label: string
   indexes: number[]
+  participantIds: string[]
 }
 
 function getSequenceBlockPalette(blockType?: string) {
@@ -97,14 +98,19 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
       const existing = map.get(groupLabel)
       if (existing) {
-        existing.push(index)
+        existing.indexes.push(index)
+        existing.participantIds.push(participant.id)
       } else {
-        map.set(groupLabel, [index])
+        map.set(groupLabel, { indexes: [index], participantIds: [participant.id] })
       }
 
       return map
-    }, new Map<string, number[]>()),
-  ).map(([label, indexes]) => ({ label, indexes }))
+    }, new Map<string, { indexes: number[]; participantIds: string[] }>()),
+  ).map(([label, value]) => ({
+    label,
+    indexes: value.indexes,
+    participantIds: value.participantIds,
+  }))
   const diagramWidth = Math.max(
     SEQUENCE_LEFT_MARGIN * 2 + Math.max(participantCenters.at(-1) || 0, 0) + 80,
     420,
@@ -297,6 +303,9 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           label: group.label,
           diagramType,
           participantCount: group.indexes.length,
+          participantIds: group.participantIds,
+          startIndex: minIndex,
+          endIndex: maxIndex,
         },
         position: {
           x: leftCenter - SEQUENCE_PARTICIPANT_WIDTH / 2 - 23,
@@ -308,6 +317,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           background: 'transparent',
           border: 'none',
           padding: 0,
+          zIndex: 1,
         },
       } as Node
     })
@@ -339,6 +349,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       background: 'transparent',
       border: 'none',
       padding: 0,
+      zIndex: 10,
     },
   }))
 
@@ -399,6 +410,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           diagramType,
           placement,
           anchors: anchorIds,
+          anchorIds,
           anchorLabels: anchorIds.map((anchorId) => {
             const participant = participants.find((candidate) => candidate.id === anchorId)
             return participant?.label || anchorId
@@ -414,6 +426,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           background: 'transparent',
           border: 'none',
           padding: 0,
+          zIndex: 20,
         },
       }
     }
@@ -431,6 +444,8 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           label: message.label,
           diagramType,
           kind,
+          sourceId: String(meta.source || ''),
+          targetId: String(meta.target || ''),
           blockType,
           branchType,
           rowIndex: meta.rowIndex || index + 1,
@@ -454,6 +469,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           background: 'transparent',
           border: 'none',
           padding: 0,
+          zIndex: 20,
         },
       }
     }
@@ -472,6 +488,8 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           diagramType,
           kind,
           direction: String(meta.activationAction || ''),
+          sourceId: participantId,
+          targetId: participantId,
           rowIndex: meta.rowIndex || index + 1,
           sourceIndex: participantIndex,
           targetIndex: participantIndex,
@@ -491,6 +509,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           background: 'transparent',
           border: 'none',
           padding: 0,
+          zIndex: 20,
         },
       }
     }
@@ -510,6 +529,8 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           diagramType,
           kind,
           direction: action,
+          sourceId: participantId,
+          targetId: participantId,
           rowIndex: meta.rowIndex || index + 1,
           sourceIndex: participantIndex,
           targetIndex: participantIndex,
@@ -529,6 +550,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           background: 'transparent',
           border: 'none',
           padding: 0,
+          zIndex: 20,
         },
       }
     }
@@ -544,6 +566,8 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         diagramType,
         role: message.role,
         kind: meta.kind || 'message',
+        sourceId: String(meta.source || ''),
+        targetId: String(meta.target || ''),
         direction: String(meta.direction || ''),
         autoIndex: typeof meta.autoIndex === 'number' ? meta.autoIndex : undefined,
         rowIndex: meta.rowIndex || index + 1,
@@ -565,6 +589,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
         background: 'transparent',
         border: 'none',
         padding: 0,
+        zIndex: 20,
       },
     }
   })
