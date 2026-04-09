@@ -30,6 +30,7 @@ type SequenceMessageNodeData = {
 export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>) {
   const theme = getDiagramTheme(data.diagramType)
   const direction = String(data.direction || '')
+  const messageLabel = data.kind === 'message' ? data.label.trim() : data.label
   const left = Math.min(data.sourceCenter, data.targetCenter)
   const right = Math.max(data.sourceCenter, data.targetCenter)
   const centerY = 31
@@ -44,6 +45,7 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
   const isBlock = data.kind === 'block' || data.kind === 'branch'
   const isActivationControl = data.kind === 'activationControl'
   const isParticipantLifecycle = data.kind === 'participantLifecycle'
+  const renderInternalConnector = data.kind !== 'message'
   const isSelfMessage = data.kind === 'message' && Math.abs(data.sourceCenter - data.targetCenter) < 1
   const isReturn = direction.includes('--')
   const isTerminatingMessage = data.kind === 'message' && direction.includes('x')
@@ -122,11 +124,12 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
           ) : null}
         </div>
       ) : null}
-      <svg
-        viewBox={`0 0 ${Math.max(data.diagramWidth, right + 80)} 62`}
-        preserveAspectRatio="none"
-        style={{ width: '100%', height: '100%', overflow: 'visible', position: 'relative', zIndex: 1 }}
-      >
+      {renderInternalConnector ? (
+        <svg
+          viewBox={`0 0 ${Math.max(data.diagramWidth, right + 80)} 62`}
+          preserveAspectRatio="none"
+          style={{ width: '100%', height: '100%', overflow: 'visible', position: 'relative', zIndex: 1 }}
+        >
         <defs>
           <marker id={`seq-arrow-end-${data.rowIndex}`} markerWidth="8" markerHeight="8" refX="6.5" refY="3.5" orient="auto">
             <path d="M0,0 L7,3.5 L0,7 Z" fill={isBlock ? palette.edge : theme.edge} />
@@ -171,42 +174,45 @@ export function SequenceMessageNode({ data }: NodeProps<SequenceMessageNodeData>
         {data.kind === 'block' ? (
           <line x1={left} y1={centerY + 11} x2={right} y2={centerY + 11} stroke={palette.border} strokeDasharray={data.blockType === 'loop' ? '2 3' : data.blockType === 'critical' ? '8 4' : data.blockType === 'break' ? '4 6' : '3 4'} strokeWidth={data.blockType === 'critical' ? '1.5' : '1.1'} opacity="0.65" />
         ) : null}
-      </svg>
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: 2,
-          transform: 'translateX(-50%)',
-          maxWidth: 280,
-          padding: data.kind === 'message' ? '0.35rem 0.6rem' : '0.45rem 0.7rem',
-          borderRadius: data.kind === 'message' ? 999 : data.kind === 'branch' ? 999 : 16,
-          background:
-            isActivationControl
-              ? String(data.direction || '') === 'deactivate'
-                ? '#fee2e2'
-                : '#dcfce7'
-              : isParticipantLifecycle
-                ? String(data.direction || '') === 'destroy'
+        </svg>
+      ) : null}
+      {data.kind !== 'message' || messageLabel ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: '50%',
+            transform: 'translateX(-50%)',
+            maxWidth: 280,
+            padding: data.kind === 'message' ? '0.2rem 0.55rem' : '0.45rem 0.7rem',
+            borderRadius: data.kind === 'message' ? 999 : data.kind === 'branch' ? 999 : 16,
+            background:
+              isActivationControl
+                ? String(data.direction || '') === 'deactivate'
                   ? '#fee2e2'
                   : '#dcfce7'
-              : data.kind === 'message'
-                ? '#ffffff'
-                : `linear-gradient(180deg, ${palette.accentSoft}, #ffffff)`,
-          border: `1px solid ${isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#b91c1c' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#b91c1c' : '#166534') : data.kind === 'message' ? theme.border : palette.border}`,
-          color: isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#991b1b' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#991b1b' : '#166534') : data.kind === 'message' ? theme.border : palette.border,
-          fontSize: data.kind === 'message' ? '0.78rem' : '0.74rem',
-          fontWeight: 800,
-          textAlign: 'center',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          boxShadow: `0 8px 18px ${theme.shadow}`,
-          zIndex: 2,
-        }}
-      >
-        {data.label}
-      </div>
+                : isParticipantLifecycle
+                  ? String(data.direction || '') === 'destroy'
+                    ? '#fee2e2'
+                    : '#dcfce7'
+                : data.kind === 'message'
+                  ? 'rgba(255, 255, 255, 0.96)'
+                  : `linear-gradient(180deg, ${palette.accentSoft}, #ffffff)`,
+            border: `1px solid ${isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#b91c1c' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#b91c1c' : '#166534') : data.kind === 'message' ? `${theme.border}88` : palette.border}`,
+            color: isActivationControl ? (String(data.direction || '') === 'deactivate' ? '#991b1b' : '#166534') : isParticipantLifecycle ? (String(data.direction || '') === 'destroy' ? '#991b1b' : '#166534') : data.kind === 'message' ? theme.border : palette.border,
+            fontSize: data.kind === 'message' ? '0.78rem' : '0.74rem',
+            fontWeight: 800,
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            boxShadow: data.kind === 'message' ? `0 4px 10px ${theme.shadow}` : `0 8px 18px ${theme.shadow}`,
+            zIndex: 2,
+          }}
+        >
+          {messageLabel}
+        </div>
+      ) : null}
       {data.kind === 'message' && typeof data.autoIndex === 'number' ? (
         <div
           style={{

@@ -23,6 +23,7 @@ import { SequenceGroupNode } from './diagram/SequenceGroupNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
 import { FlowchartShapeEdge } from './diagram/FlowchartShapeEdge'
+import { SequenceEdge } from './diagram/SequenceEdge'
 import { compatibilityCoverageSummary } from './diagram/compatibilityMatrix'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
 import { getDiagramTheme } from './diagram/diagramTheme'
@@ -44,6 +45,7 @@ const nodeTypes = {
 
 const edgeTypes = {
   flowchartShapeEdge: FlowchartShapeEdge,
+  sequenceEdge: SequenceEdge,
 }
 
 type WarningGroup = {

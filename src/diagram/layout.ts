@@ -212,6 +212,7 @@ function getSequenceNoteWidth(label: string) {
 }
 
 function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType): LayoutResult {
+  const theme = getDiagramTheme(diagramType)
   const participants = parsed.nodes.filter((node) => node.role === 'participant')
   const messages = parsed.nodes
     .filter((node) => node.role === 'event')
@@ -249,6 +250,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
   const activationMap = new Map<string, SequenceActivation[]>()
   const lifecycleMap = new Map<string, SequenceLifecycleMarker[]>()
   const connectorEdges: Edge[] = []
+  const messageRowByEventId = new Map<string, number>()
   const hasExplicitActivationControl = messages.some((message) => String(message.meta?.kind || '') === 'activationControl')
 
   const ensureActivationList = (participantId: string) => {
@@ -490,6 +492,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     const targetCenter = participantCenters[targetIndex] ?? participantCenters.at(-1) ?? SEQUENCE_LEFT_MARGIN
 
     if (kind === 'note') {
+      messageRowByEventId.set(message.id, SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP)
       const placement = String(meta.placement || 'over') as 'over' | 'left of' | 'right of'
       const anchorIds = String(meta.anchors || '')
         .split(',')
@@ -521,12 +524,17 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
           id: `seq-note-${message.id}-${anchorId}-${connectorEdges.length + 1}`,
           source: message.id,
           target: anchorId,
+          type: 'sequenceEdge',
           style: {
             strokeDasharray: '5 5',
             strokeWidth: 1.6,
+            opacity: 0.55,
           },
           label: 'note',
           className: 'sequence-note-edge',
+          data: {
+            sequenceKind: 'note',
+          },
         })
       }
 
@@ -560,6 +568,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
 
     if (kind === 'block' || kind === 'branch') {
+      messageRowByEventId.set(message.id, SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP)
       const blockType = String(meta.blockType || 'block')
       const branchType = String(meta.branchType || '') as 'else' | 'and' | 'option' | ''
       const palette = getSequenceBlockPalette(blockType)
@@ -603,6 +612,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
 
     if (kind === 'activationControl') {
+      messageRowByEventId.set(message.id, SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP)
       const participantId = String(meta.participant || '')
       const participantIndex = Math.max(0, participants.findIndex((participant) => participant.id === participantId))
       const center = participantCenters[participantIndex] ?? participantCenters[0] ?? SEQUENCE_LEFT_MARGIN
@@ -643,6 +653,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
 
     if (kind === 'participantLifecycle') {
+      messageRowByEventId.set(message.id, SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP)
       const participantId = String(meta.participant || '')
       const action = String(meta.lifecycleAction || '')
       const participantIndex = Math.max(0, participants.findIndex((participant) => participant.id === participantId))
@@ -685,6 +696,7 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
 
     const left = Math.min(sourceCenter, targetCenter) - 50
     const width = Math.max(Math.abs(targetCenter - sourceCenter) + 100, 180)
+    messageRowByEventId.set(message.id, SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP)
 
     return {
       id: message.id,
@@ -709,11 +721,11 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
       },
       position: {
         x: Math.max(left, 0),
-        y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP,
+        y: SEQUENCE_HEADER_HEIGHT + index * SEQUENCE_MESSAGE_GAP - 16,
       },
       style: {
         width: Math.max(width, 180),
-        height: SEQUENCE_MESSAGE_HEIGHT,
+        height: 34,
         background: 'transparent',
         border: 'none',
         padding: 0,
@@ -722,7 +734,27 @@ function layoutSequenceNodes(parsed: ParsedFlowchart, diagramType: DiagramType):
     }
   })
 
-  return { nodes: [...groupNodes, ...participantNodes, ...messageNodes], edges: connectorEdges }
+  const messageEdges: Edge[] = parsed.edges
+    .filter((edge) => edge.meta?.sequenceKind !== 'timeline')
+    .map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: 'sequenceEdge',
+      label: edge.meta?.sequenceKind === 'note' || edge.meta?.sequenceKind === 'branch' ? edge.label : undefined,
+      data: {
+        rowY: edge.meta?.rowIndex ? messageRowByEventId.get(`event_${edge.meta.rowIndex}`) : undefined,
+        sequenceKind: edge.meta?.sequenceKind,
+      },
+      style: {
+        stroke: theme.edge,
+        strokeWidth: 2,
+        strokeDasharray: edge.style === 'dotted' ? '5 4' : undefined,
+        opacity: edge.meta?.sequenceKind === 'message' ? 0.92 : 0.4,
+      },
+    }))
+
+  return { nodes: [...groupNodes, ...participantNodes, ...messageNodes], edges: [...messageEdges, ...connectorEdges] }
 }
 
 function getTopLevelChildren(nodes: ParsedNode[], parentId: string) {

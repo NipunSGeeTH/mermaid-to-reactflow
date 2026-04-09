@@ -165,6 +165,9 @@ export function parseSequenceDiagram(text: string): ParseResult {
       source: previousEventNodeId,
       target: nodeId,
       style,
+      meta: {
+        sequenceKind: 'timeline',
+      },
     })
     previousEventNodeId = nodeId
   }
@@ -307,7 +310,9 @@ export function parseSequenceDiagram(text: string): ParseResult {
         style: 'dotted',
         label: branchKeyword,
         meta: {
+          sequenceKind: 'branch',
           branchType: branchKeyword,
+          rowIndex: eventCounter,
         },
       })
       previousEventNodeId = branchNodeId
@@ -375,13 +380,14 @@ export function parseSequenceDiagram(text: string): ParseResult {
       autoNumberCounter += 1
     }
     const summary = label ? `${source} ${op.op} ${target}: ${label}` : `${source} ${op.op} ${target}`
-    const messageNodeId = createEventNode(nodes, summary, eventCounter, {
+    const messageNodeId = createEventNode(nodes, label || '', eventCounter, {
       kind: 'message',
       rowIndex: eventCounter,
       source,
       target,
       direction: op.op,
       label: label || '',
+      summary,
       autoIndex: autoNumberEnabled ? autoNumberCounter : undefined,
     })
     linkToTimeline(messageNodeId, 'dotted')
@@ -392,6 +398,12 @@ export function parseSequenceDiagram(text: string): ParseResult {
       target,
       style: op.op.includes('--') ? 'dotted' : 'solid',
       label,
+      meta: {
+        sequenceKind: 'message',
+        rowIndex: eventCounter,
+        sourceParticipant: source,
+        targetParticipant: target,
+      },
     })
   }
 

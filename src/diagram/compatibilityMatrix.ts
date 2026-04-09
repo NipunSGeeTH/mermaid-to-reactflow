@@ -31,14 +31,14 @@ export const DIAGRAM_COMPATIBILITY: DiagramCompatibility[] = [
   { diagramType: 'gitGraph', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping; commit/branch/merge nodes with lane awareness.' },
   { diagramType: 'mindmap', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with node hierarchy and layout metadata.' },
   { diagramType: 'quadrantChart', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with axis metadata and quadrant labels.' },
-  { diagramType: 'requirementDiagram', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping and relation extraction.' },
+  { diagramType: 'requirementDiagram', parser: 'specialized', status: 'supported', priority: 'P1', notes: 'Requirement blocks and relation mapping.' },
   { diagramType: 'c4', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with C4 token awareness and boundary grouping.' },
   { diagramType: 'sankey', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with weighted flow metadata.' },
-  { diagramType: 'xychart', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with axis hints.' },
+  { diagramType: 'xychart', parser: 'specialized', status: 'supported', priority: 'P1', notes: 'Series, axes, and point mapping.' },
   { diagramType: 'block', parser: 'generic', status: 'supported', priority: 'P2', notes: 'Detected and routed to generic fallback mapping.' },
   { diagramType: 'packet', parser: 'generic', status: 'supported', priority: 'P2', notes: 'Detected and routed to generic fallback mapping.' },
-  { diagramType: 'kanban', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping with lane awareness planned.' },
-  { diagramType: 'architecture', parser: 'generic', status: 'supported', priority: 'P1', notes: 'Generic mapping and actor token hints.' },
+  { diagramType: 'kanban', parser: 'specialized', status: 'supported', priority: 'P1', notes: 'Kanban columns and board structure.' },
+  { diagramType: 'architecture', parser: 'specialized', status: 'supported', priority: 'P1', notes: 'Architecture groups, services, and containment.' },
 ]
 
 export const DIRECTIVE_COMPATIBILITY: DirectiveCompatibility[] = [

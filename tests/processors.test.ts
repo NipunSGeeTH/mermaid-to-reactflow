@@ -341,6 +341,30 @@ describe('sequence processor', () => {
     expect(parsed.data.warnings.length).toBe(0)
   })
 
+  it('uses only the message body as the visible label', () => {
+    const parsed = parseSequenceDiagram(`sequenceDiagram
+participant U as User
+participant API as Backend API
+U->>API: Request chart
+API->>API: Validate cache
+API-->>U: Response with nodes`)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const messageLabels = parsed.data.nodes
+      .filter((node) => node.meta?.kind === 'message')
+      .map((node) => node.label)
+
+    expect(messageLabels).toContain('Request chart')
+    expect(messageLabels).toContain('Validate cache')
+    expect(messageLabels).toContain('Response with nodes')
+    expect(messageLabels.some((label) => label.includes('U->>API'))).toBe(false)
+    expect(messageLabels.some((label) => label.includes('API->>API'))).toBe(false)
+  })
+
   it('parses sequence notes and keeps them in the timeline', () => {
     const parsed = parseSequenceDiagram(fixture('sequence-notes.mmd'))
 
@@ -696,5 +720,65 @@ describe('block and packet processors', () => {
 
     expect(parsed.data.nodes.length).toBeGreaterThan(0)
     expect(parsed.data.edges.length).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('requirement processor', () => {
+  it('parses requirement blocks and relations', () => {
+    const parsed = parseByDiagramType(fixture('syntax/requirementdiagram-advanced.mmd'), 'requirementDiagram')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const requirementNodes = parsed.data.nodes.filter((node) => node.id !== 'root')
+    expect(requirementNodes.length).toBeGreaterThanOrEqual(2)
+    expect(requirementNodes.some((node) => node.id === 'r1' && node.label.toLowerCase().includes('alpha'))).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.label?.includes('contains'))).toBe(true)
+  })
+})
+
+describe('xychart processor', () => {
+  it('parses axes and series points', () => {
+    const parsed = parseByDiagramType(fixture('syntax/xychart-advanced.mmd'), 'xychart')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'root' && node.label === 'Traffic')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.label === 'Mon')).toBe(true)
+    expect(parsed.data.edges.length).toBeGreaterThan(0)
+  })
+})
+
+describe('kanban processor', () => {
+  it('parses kanban columns into board lanes', () => {
+    const parsed = parseByDiagramType(fixture('syntax/kanban-basic.mmd'), 'kanban')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'backlog' && node.label === 'Backlog')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'done' && node.label === 'Done')).toBe(true)
+  })
+})
+
+describe('architecture processor', () => {
+  it('parses architecture groups and services', () => {
+    const parsed = parseByDiagramType(fixture('syntax/architecture-advanced.mmd'), 'architecture')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.id === 'cloud' && node.role === 'stateGroup')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'web' && node.parentId === 'cloud')).toBe(true)
+    expect(parsed.data.edges.length).toBeGreaterThan(0)
   })
 })
