@@ -15,6 +15,43 @@ const TOKENS_BY_DIAGRAM: Record<string, string[]> = {
   erDiagram: ['||--', '}o--', '::', '{'],
 }
 
+function isLikelyFlowchartStatement(line: string) {
+  const trimmed = line.trim()
+  if (!trimmed) {
+    return true
+  }
+
+  if (/^(graph|flowchart)\b/i.test(trimmed)) {
+    return true
+  }
+
+  if (/^(subgraph|direction|end|classDef|class|linkStyle|click|style)\b/i.test(trimmed)) {
+    return true
+  }
+
+  // Primary flowchart edge operators.
+  if (/(-->|-\.->|==>|---)/.test(trimmed)) {
+    return true
+  }
+
+  // Mermaid v10+ node config syntax.
+  if (/@\{\s*shape\s*:/i.test(trimmed)) {
+    return true
+  }
+
+  // Common node declaration forms, including quoted labels with spaces.
+  if (/^[A-Za-z0-9_:-]+(?:\[\[.*\]\]|\[\(.*\)\]|\[.*\]|\{\{.*\}\}|\{.*\}|\(\(.*\)\)|\(\[.*\]\)|\(.*\))$/.test(trimmed)) {
+    return true
+  }
+
+  // Be tolerant of bracket-wrapped references used in large hand-authored diagrams.
+  if (/^\[[A-Za-z0-9_:-]+\]$/.test(trimmed)) {
+    return true
+  }
+
+  return false
+}
+
 export function inspectUnsupportedSyntax(text: string, diagramType: DiagramType): UnsupportedIssue[] {
   const knownTokens = TOKENS_BY_DIAGRAM[diagramType] || []
   const lines = text.replace(/\r/g, '').split('\n')
@@ -35,6 +72,10 @@ export function inspectUnsupportedSyntax(text: string, diagramType: DiagramType)
           fallback: 'Generic mapping will keep textual representation.',
         })
       }
+      continue
+    }
+
+    if (diagramType === 'flowchart' && isLikelyFlowchartStatement(line)) {
       continue
     }
 

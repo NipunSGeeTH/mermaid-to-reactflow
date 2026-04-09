@@ -1,0 +1,176 @@
+flowchart TD
+
+%% =========================
+%% USER LAYER
+%% =========================
+subgraph USER_LAYER [User Layer]
+    U1[User Web App]
+    U2[Mobile App]
+    U3[Admin Dashboard]
+end
+
+%% =========================
+%% CDN + GATEWAY
+%% =========================
+subgraph EDGE [CDN & Gateway]
+    CDN[CDN Cache]
+    WAF[Web Application Firewall]
+    LB[Load Balancer]
+    APIGW[API Gateway]
+end
+
+%% =========================
+%% AUTH SERVICE
+%% =========================
+subgraph AUTH [Authentication Service]
+    A1[Login Endpoint]
+    A2[JWT Issuer]
+    A3[OAuth Provider]
+    A4[Session Store]
+end
+
+%% =========================
+%% CORE SERVICES
+%% =========================
+subgraph CORE [Core Microservices]
+    S1[User Service]
+    S2[Order Service]
+    S3[Inventory Service]
+    S4[Payment Service]
+    S5[Notification Service]
+end
+
+%% =========================
+%% EVENT BUS
+%% =========================
+subgraph EVENT [Event Streaming]
+    E1[Kafka Topic: Orders]
+    E2[Kafka Topic: Payments]
+    E3[Kafka Topic: Notifications]
+end
+
+%% =========================
+%% DATABASES
+%% =========================
+subgraph DB [Databases]
+    D1[(User DB)]
+    D2[(Order DB)]
+    D3[(Inventory DB)]
+    D4[(Payment DB)]
+    D5[(Logs DB)]
+end
+
+%% =========================
+%% EXTERNAL SERVICES
+%% =========================
+subgraph EXT [External Systems]
+    X1[Stripe API]
+    X2[Email Service]
+    X3[SMS Gateway]
+end
+
+%% =========================
+%% ANALYTICS PIPELINE
+%% =========================
+subgraph ANALYTICS [Analytics Pipeline]
+    AN1[Data Collector]
+    AN2[Stream Processor]
+    AN3[Data Warehouse]
+    AN4[Dashboard Engine]
+end
+
+%% =========================
+%% FLOWS
+%% =========================
+
+%% User to Edge
+U1 --> CDN
+U2 --> CDN
+U3 --> CDN
+
+CDN --> WAF --> LB --> APIGW
+
+%% Auth Flow
+APIGW -->|Login Request| A1
+A1 --> A3
+A3 --> A2
+A2 --> A4
+A2 --> APIGW
+
+%% Routing to Services
+APIGW --> S1
+APIGW --> S2
+APIGW --> S3
+APIGW --> S4
+APIGW --> S5
+
+%% Service to DB
+S1 --> D1
+S2 --> D2
+S3 --> D3
+S4 --> D4
+S5 --> D5
+
+%% Order Flow
+S2 -->|Create Order| E1
+E1 --> S3
+E1 --> S4
+
+%% Inventory Decision
+S3 -->|Stock Available?| DEC1{Stock OK?}
+DEC1 -->|Yes| S2
+DEC1 -->|No| S5
+
+%% Payment Flow
+S4 -->|Charge| X1
+S4 -->|Result| E2
+
+E2 --> S2
+E2 --> S5
+
+%% Notifications
+S5 --> E3
+E3 --> X2
+E3 --> X3
+
+%% Analytics
+S1 --> AN1
+S2 --> AN1
+S3 --> AN1
+S4 --> AN1
+S5 --> AN1
+
+AN1 --> AN2 --> AN3 --> AN4
+
+%% Error Handling
+S4 -->|Failure| ERR1[Payment Error Handler]
+ERR1 --> S5
+
+S3 -->|Failure| ERR2[Inventory Error Handler]
+ERR2 --> S5
+
+%% Retry Logic
+ERR1 --> RETRY1{Retry Payment?}
+RETRY1 -->|Yes| S4
+RETRY1 -->|No| S5
+
+%% Logging
+S1 --> D5
+S2 --> D5
+S3 --> D5
+S4 --> D5
+S5 --> D5
+
+%% Admin Monitoring
+AN4 --> U3
+D5 --> U3
+
+%% Styling
+classDef critical fill:#ff4d4d,stroke:#333,stroke-width:2px;
+class S4,X1 critical;
+
+classDef db fill:#e6f2ff,stroke:#1a73e8;
+class D1,D2,D3,D4,D5 db;
+
+classDef external fill:#fff3e6,stroke:#ff9900;
+class X1,X2,X3 external;

@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildReactFlowState } from '../src/diagram/layout'
 import { parseFlowchartDiagram } from '../src/diagram/processors/flowchartProcessor'
+
+function fixture(name: string) {
+  return readFileSync(join(process.cwd(), 'tests', 'fixtures', name), 'utf8')
+}
 
 describe('flowchart subgraph layout', () => {
   it('uses subgraph direction metadata to arrange child nodes', () => {
@@ -73,5 +79,23 @@ describe('flowchart subgraph layout', () => {
     expect(edgeAB?.targetHandle).toBe('t-top')
     expect(edgeBC?.sourceHandle).toBe('s-bottom')
     expect(edgeBC?.targetHandle).toBe('t-top')
+  })
+
+  it('keeps enterprise flowchart spread out with grouped bounds', () => {
+    const parsed = parseFlowchartDiagram(fixture('flowchart-enterprise.mmd'))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const layout = buildReactFlowState(parsed.data, 'flowchart')
+    const xs = layout.nodes.map((node) => node.position.x)
+    const ys = layout.nodes.map((node) => node.position.y)
+
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1200)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(700)
+
+    const groupNodes = layout.nodes.filter((node) => node.type === 'flowGroupNode')
+    expect(groupNodes.length).toBeGreaterThanOrEqual(8)
   })
 })

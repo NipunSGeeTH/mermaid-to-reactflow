@@ -1110,37 +1110,67 @@ function applyFlowchartSubgraphLayout(nodes: Node[]) {
     const direction = String(groupData.meta?.subgraphDirection || 'TB').toUpperCase()
     const isHorizontal = direction === 'LR' || direction === 'RL'
 
-    const sortedChildren = [...children].sort((left, right) => {
+    const orderedChildren = [...children].sort((left, right) => {
       if (isHorizontal) {
         return left.position.x - right.position.x
       }
       return left.position.y - right.position.y
     })
 
-    const gap = 36
-    let cursorX = groupNode.position.x + 30
-    let cursorY = groupNode.position.y + 54
-    let maxWidth = 260
-    let maxHeight = 120
+    // Keep subgraph direction semantics while avoiding global collapse.
+    const packGap = 24
+    let cursorX = Math.min(...orderedChildren.map((child) => child.position.x))
+    let cursorY = Math.min(...orderedChildren.map((child) => child.position.y))
+    const centerX =
+      orderedChildren.reduce((sum, child) => sum + child.position.x, 0) /
+      Math.max(orderedChildren.length, 1)
+    const centerY =
+      orderedChildren.reduce((sum, child) => sum + child.position.y, 0) /
+      Math.max(orderedChildren.length, 1)
 
-    for (const child of sortedChildren) {
+    for (const child of orderedChildren) {
       const childWidth = Number((child.style as { width?: number } | undefined)?.width || 180)
       const childHeight = Number((child.style as { height?: number } | undefined)?.height || 56)
 
-      child.position = {
-        x: cursorX,
-        y: cursorY,
-      }
-
       if (isHorizontal) {
-        cursorX += childWidth + gap
-        maxWidth = Math.max(maxWidth, cursorX - groupNode.position.x + 30)
-        maxHeight = Math.max(maxHeight, childHeight + 88)
+        child.position = {
+          x: cursorX,
+          y: centerY,
+        }
+        cursorX += childWidth + packGap
       } else {
-        cursorY += childHeight + gap
-        maxHeight = Math.max(maxHeight, cursorY - groupNode.position.y + 24)
-        maxWidth = Math.max(maxWidth, childWidth + 70)
+        child.position = {
+          x: centerX,
+          y: cursorY,
+        }
+        cursorY += childHeight + packGap
       }
+    }
+
+    let minX = Number.POSITIVE_INFINITY
+    let minY = Number.POSITIVE_INFINITY
+    let maxX = Number.NEGATIVE_INFINITY
+    let maxY = Number.NEGATIVE_INFINITY
+
+    for (const child of children) {
+      const childWidth = Number((child.style as { width?: number } | undefined)?.width || 180)
+      const childHeight = Number((child.style as { height?: number } | undefined)?.height || 56)
+      minX = Math.min(minX, child.position.x)
+      minY = Math.min(minY, child.position.y)
+      maxX = Math.max(maxX, child.position.x + childWidth)
+      maxY = Math.max(maxY, child.position.y + childHeight)
+    }
+
+    const paddingX = 24
+    const paddingTop = 44
+    const paddingBottom = 22
+
+    const width = Math.max(260, maxX - minX + paddingX * 2)
+    const height = Math.max(120, maxY - minY + paddingTop + paddingBottom)
+
+    groupNode.position = {
+      x: minX - paddingX,
+      y: minY - paddingTop,
     }
 
     groupNode.type = 'flowGroupNode'
@@ -1148,8 +1178,8 @@ function applyFlowchartSubgraphLayout(nodes: Node[]) {
     groupNode.selectable = false
     groupNode.style = {
       ...(groupNode.style || {}),
-      width: maxWidth,
-      height: maxHeight,
+      width,
+      height,
       border: '2px solid #94a3b8',
       borderRadius: 18,
       background: 'linear-gradient(180deg, #f1f5f9, #ffffff)',

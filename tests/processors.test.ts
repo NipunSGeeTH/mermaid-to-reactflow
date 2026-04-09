@@ -261,6 +261,32 @@ D --> E`
     const cluster = parsed.data.nodes.find((node) => node.id === 'ClusterA')
     expect(cluster?.meta?.subgraphDirection).toBe('LR')
   })
+
+  it('parses enterprise architecture flowchart syntax without parse warnings', () => {
+    const parsed = parseFlowchartDiagram(fixture('flowchart-enterprise.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.length).toBeGreaterThanOrEqual(35)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(50)
+    expect(parsed.data.warnings).toHaveLength(0)
+
+    const decision = parsed.data.nodes.find((node) => node.id === 'DEC1')
+    const retry = parsed.data.nodes.find((node) => node.id === 'RETRY1')
+    const userDb = parsed.data.nodes.find((node) => node.id === 'D1')
+    const payment = parsed.data.nodes.find((node) => node.id === 'S4')
+    const stripe = parsed.data.nodes.find((node) => node.id === 'X1')
+
+    expect(decision?.shape).toBe('diamond')
+    expect(retry?.shape).toBe('diamond')
+    expect(userDb?.shape).toBe('cylinder')
+    expect(payment?.meta?.className).toBe('critical')
+    expect(stripe?.meta?.className).toBe('external')
+    expect(stripe?.meta?.fill).toBe('#fff3e6')
+  })
 })
 
 describe('sequence processor', () => {
