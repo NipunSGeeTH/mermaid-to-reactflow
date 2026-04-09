@@ -147,6 +147,10 @@ h2 {
   flex-wrap: wrap;
 }
 
+.pane-controls {
+  padding: 0.65rem 1rem 0;
+}
+
 textarea {
   flex: 1;
   min-height: 320px;

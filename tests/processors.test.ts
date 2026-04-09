@@ -26,9 +26,6 @@ C --> D
 D --> E`
     const parsed = parseFlowchartDiagram(text)
 
-    if (!parsed.ok) {
-      console.error('Parse error:', parsed.error)
-    }
     expect(parsed.ok).toBe(true)
     if (!parsed.ok) {
       return
@@ -358,11 +355,11 @@ describe('gantt processor', () => {
 
     expect(parsed.data.nodes.length).toBeGreaterThan(0)
     const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
-    expect(taskNodes.length).toBeGreaterThanOrEqual(5)
+    expect(taskNodes.length).toBeGreaterThanOrEqual(6)
     expect(parsed.data.edges.length).toBeGreaterThan(0)
   })
 
-  it('correctly identifies critical and active tasks', () => {
+  it('correctly identifies critical, active, done, and milestone tasks', () => {
     const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
 
     expect(parsed.ok).toBe(true)
@@ -373,9 +370,11 @@ describe('gantt processor', () => {
     const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
     expect(taskNodes.some((node) => node.meta?.critical === true)).toBe(true)
     expect(taskNodes.some((node) => node.meta?.active === true)).toBe(true)
+    expect(taskNodes.some((node) => node.meta?.done === true)).toBe(true)
+    expect(taskNodes.some((node) => node.meta?.milestone === true)).toBe(true)
   })
 
-  it('parses task dates and durations', () => {
+  it('parses task dates, durations, and units', () => {
     const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
 
     expect(parsed.ok).toBe(true)
@@ -386,6 +385,7 @@ describe('gantt processor', () => {
     const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
     expect(taskNodes.some((node) => node.meta?.duration && Number(node.meta.duration) > 0)).toBe(true)
     expect(taskNodes.some((node) => node.meta?.startDate)).toBe(true)
+    expect(taskNodes.some((node) => node.meta?.durationUnit === 'w')).toBe(true)
   })
 
   it('includes section information in parent nodes', () => {
@@ -400,5 +400,18 @@ describe('gantt processor', () => {
     expect(sectionNodes.length).toBeGreaterThanOrEqual(2)
     expect(sectionNodes.some((node) => node.label === 'Development')).toBe(true)
     expect(sectionNodes.some((node) => node.label === 'Testing')).toBe(true)
+  })
+
+  it('emits warnings for malformed gantt tokens and unknown dependencies', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-malformed.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.warnings.some((warning) => warning.includes('missing or invalid start date'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('missing duration'))).toBe(true)
+    expect(parsed.data.warnings.some((warning) => warning.includes('unknown task'))).toBe(true)
   })
 })

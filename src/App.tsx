@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import ReactFlow, {
   Background,
   Controls,
   MiniMap,
+  type ReactFlowInstance,
   type Node,
   reconnectEdge,
   useEdgesState,
@@ -290,6 +291,10 @@ function applySequenceGroupVisibility(
 function App() {
   const [source, setSource] = useState(SAMPLE)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+  const [showWarnings, setShowWarnings] = useState(true)
+  const [autoFitOnParse, setAutoFitOnParse] = useState(true)
+  const [lockNodes, setLockNodes] = useState(false)
+  const reactFlowRef = useRef<ReactFlowInstance | null>(null)
   const [lastGoodResult, setLastGoodResult] = useState<PipelineResult>(() =>
     buildDiagramFromMermaid(SAMPLE),
   )
@@ -378,6 +383,14 @@ function App() {
     setEdges(displayResult.edges)
   }, [displayResult, setEdges, setNodes])
 
+  useEffect(() => {
+    if (!autoFitOnParse || !reactFlowRef.current) {
+      return
+    }
+
+    reactFlowRef.current.fitView({ padding: 0.2, duration: 200 })
+  }, [displayResult, autoFitOnParse])
+
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {
       setEdges((currentEdges) => reconnectEdge(oldEdge, newConnection, currentEdges))
@@ -441,6 +454,17 @@ function App() {
               </button>
             </div>
           </div>
+          <div className="inline-buttons pane-controls">
+            <button type="button" onClick={() => setShowWarnings((current) => !current)}>
+              {showWarnings ? 'Hide warnings' : 'Show warnings'}
+            </button>
+            <button type="button" onClick={() => setAutoFitOnParse((current) => !current)}>
+              {autoFitOnParse ? 'Auto-fit: on' : 'Auto-fit: off'}
+            </button>
+            <button type="button" onClick={() => setLockNodes((current) => !current)}>
+              {lockNodes ? 'Unlock drag' : 'Lock drag'}
+            </button>
+          </div>
           <textarea
             value={source}
             onChange={(event) => setSource(event.target.value)}
@@ -449,7 +473,7 @@ function App() {
 
           {result.error ? <p className="error-text">{result.error}</p> : null}
 
-          {groupedWarnings.length > 0 ? (
+          {showWarnings && groupedWarnings.length > 0 ? (
             <div className="warning-panel">
               {groupedWarnings.map((group) => (
                 <section key={group.key} className="warning-group">
@@ -492,9 +516,14 @@ function App() {
               nodeTypes={nodeTypes}
               nodes={nodes}
               edges={edges}
+              onInit={(instance) => {
+                reactFlowRef.current = instance
+              }}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onReconnect={onReconnect}
+              nodesDraggable={!lockNodes}
+              nodesConnectable={!lockNodes}
               style={{ width: '100%', height: '100%' }}
               fitView
             >

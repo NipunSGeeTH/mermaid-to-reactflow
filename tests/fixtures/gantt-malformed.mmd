@@ -1,0 +1,9 @@
+gantt
+  title Broken Timeline
+  dateFormat YYYY-MM-DD
+  section Dev
+  Valid Task         :t1, 2026-04-01, 5d
+  Bad Date Task      :t2, 2026-99-01, 3d
+  Missing Duration   :t3, 2026-04-07
+  Depends Unknown    :t4, after missingTask, 2w
+  Milestone Marker   :milestone, ms1, 2026-04-10

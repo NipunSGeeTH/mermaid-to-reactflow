@@ -1,35 +1,79 @@
-# React + TypeScript + Vite
+# Mermaid to React Flow
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This project parses Mermaid diagram text and renders interactive React Flow graphs.
 
-Currently, two official plugins are available:
+## Supported Diagrams
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- flowchart
+- sequenceDiagram
+- stateDiagram
+- classDiagram
+- erDiagram
+- gantt
 
-## React Compiler
+## Quick Start
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Install dependencies: `npm install`
+- Start dev app: `npm run dev`
+- Build production bundle: `npm run build`
 
-## Expanding the ESLint configuration
+## Samples
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Use the built-in sample buttons in the UI to load examples for each supported diagram type.
 
-```js
-export default defineConfig([
-  # Mermaid to React Flow
+### Gantt Sample Syntax
 
-  This project parses Mermaid diagram text into React Flow graphs.
+```mermaid
+gantt
+  title Project Timeline
+  dateFormat YYYY-MM-DD
+  section Development
+  Task A :done, a1, 2024-01-01, 30d
+  Task B :a2, after a1, 20d
+  Task C :crit, a3, 2024-02-15, 15d
+  section Release
+  GA Milestone :milestone, ga, 2024-04-01
+```
 
-  ## Workflow
+Supported task flags:
 
-  - `npm run dev` starts the app.
-  - `npm test` runs all parser and snapshot tests.
-  - `npm run snapshots:check` fails if fixture output drifts from the committed snapshot file.
-  - `npm run snapshots:refresh` intentionally regenerates snapshots and runs strict verification.
-  - `npm run ci` runs build, tests, and the snapshot drift guard together.
+- `crit`
+- `active`
+- `done`
+- `milestone`
 
-  ## Snapshot updates
+Supported duration units:
 
-  Use `npm run snapshots:refresh` only when you intentionally change parser behavior. It prints structural diffs for node IDs, edge summaries, and warnings before rewriting `tests/fixtures/processor-snapshots.json`.
-    languageOptions: {
+- `h` (hours)
+- `d` (days)
+- `w` (weeks)
+- `m` (months)
+- `y` (years)
+
+## Test and Snapshot Workflow
+
+- Run tests: `npm test`
+- Verify snapshots: `npm run snapshots:check`
+- Intentionally refresh snapshots: `npm run snapshots:refresh`
+- Full CI checks locally: `npm run ci`
+
+Snapshot source file:
+
+- `tests/fixtures/processor-snapshots.json`
+
+## Parser + Layout Coverage
+
+- Parser behavior tests: `tests/processors.test.ts`
+- Snapshot regression tests: `tests/processorSnapshots.test.ts`
+- Sequence layout tests: `tests/sequenceLayout.test.ts`
+- Gantt layout tests: `tests/ganttLayout.test.ts`
+- Pipeline performance tests: `tests/performance.test.ts`
+
+## Release Checklist
+
+- [ ] `npm run build`
+- [ ] `npm test`
+- [ ] `npm run snapshots:check`
+- [ ] Validate sample diagrams in UI
+- [ ] Update README for behavior changes
+- [ ] Tag baseline release

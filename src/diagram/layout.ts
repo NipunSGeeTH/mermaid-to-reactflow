@@ -817,38 +817,105 @@ function getNodeType(diagramType: DiagramType): string {
 
 function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): LayoutResult {
   const theme = getDiagramTheme(diagramType)
-  const graph = new dagre.graphlib.Graph()
-  graph.setDefaultEdgeLabel(() => ({}))
-  graph.setGraph({
-    rankdir: 'TB',
-    ranksep: 100,
-    nodesep: 60,
-    marginx: 24,
-    marginy: 24,
+  const sections = parsed.nodes
+    .filter((node) => node.role === 'stateGroup')
+    .sort((left, right) => Number(left.meta?.index || 0) - Number(right.meta?.index || 0))
+
+  const tasks = parsed.nodes.filter((node) => node.role === 'event')
+  const tasksBySection = new Map<string, ParsedNode[]>()
+  for (const task of tasks) {
+    const sectionId = String(task.parentId || '')
+    if (!tasksBySection.has(sectionId)) {
+      tasksBySection.set(sectionId, [])
+    }
+    tasksBySection.get(sectionId)!.push(task)
+  }
+
+  for (const sectionTasks of tasksBySection.values()) {
+    sectionTasks.sort((left, right) => {
+      const leftDate = String(left.meta?.startDate || '')
+      const rightDate = String(right.meta?.startDate || '')
+      if (leftDate !== rightDate) {
+        return leftDate.localeCompare(rightDate)
+      }
+
+      const leftTaskId = String(left.meta?.taskId || left.id)
+      const rightTaskId = String(right.meta?.taskId || right.id)
+      return leftTaskId.localeCompare(rightTaskId)
+    })
+  }
+
+  const sectionLeft = 36
+  const sectionTopStart = 24
+  const sectionHeight = 174
+  const sectionGap = 30
+  const taskGap = 220
+  const taskOffsetX = 24
+  const taskOffsetY = 70
+
+  const sectionWidths = sections.map((section) => {
+    const count = tasksBySection.get(section.id)?.length || 0
+    return Math.max(360, count * taskGap + 100)
+  })
+  const maxSectionWidth = Math.max(420, ...sectionWidths)
+
+  const sectionPositionMap = new Map<string, { x: number; y: number }>()
+  sections.forEach((section, index) => {
+    sectionPositionMap.set(section.id, {
+      x: sectionLeft,
+      y: sectionTopStart + index * (sectionHeight + sectionGap),
+    })
   })
 
-  // Add all nodes to graph
-  for (const node of parsed.nodes) {
-    const size = getNodeSize(node, diagramType)
-    graph.setNode(node.id, { width: size.width, height: size.height })
-  }
+  const taskPositionMap = new Map<string, { x: number; y: number }>()
+  sections.forEach((section) => {
+    const sectionPosition = sectionPositionMap.get(section.id)
+    const sectionTasks = tasksBySection.get(section.id) || []
+    if (!sectionPosition) {
+      return
+    }
 
-  // Add edges to graph
-  for (const edge of parsed.edges) {
-    graph.setEdge(edge.source, edge.target)
-  }
+    sectionTasks.forEach((task, index) => {
+      taskPositionMap.set(task.id, {
+        x: sectionPosition.x + taskOffsetX + index * taskGap,
+        y: sectionPosition.y + taskOffsetY,
+      })
+    })
+  })
 
-  // Layout the graph
-  dagre.layout(graph)
+  const sectionNodes: Node[] = sections.map((section) => {
+    const position = sectionPositionMap.get(section.id) || { x: sectionLeft, y: sectionTopStart }
+    return {
+      id: section.id,
+      type: 'default',
+      data: {
+        label: section.label,
+      },
+      position,
+      draggable: false,
+      selectable: false,
+      style: {
+        width: maxSectionWidth,
+        height: sectionHeight,
+        borderRadius: 18,
+        border: `2px solid ${theme.border}`,
+        background: `linear-gradient(180deg, ${theme.accentSoft}, #ffffff)`,
+        color: '#1f2937',
+        fontWeight: 700,
+        fontSize: '0.92rem',
+        boxShadow: `0 8px 18px ${theme.shadow}`,
+        padding: '10px 14px',
+      },
+    }
+  })
 
-  // Build nodes with positions
-  const nodes: Node[] = parsed.nodes.map((node) => {
-    const size = getNodeSize(node, diagramType)
-    const position = graph.node(node.id)
+  const taskNodes: Node[] = tasks.map((node) => {
+    const size = { width: 190, height: 74 }
+    const position = taskPositionMap.get(node.id) || { x: sectionLeft + taskOffsetX, y: sectionTopStart + taskOffsetY }
 
     return {
       id: node.id,
-      type: node.role === 'stateGroup' ? 'default' : getNodeType(diagramType),
+      type: getNodeType(diagramType),
       data: {
         label: node.label,
         shape: node.shape,
@@ -857,39 +924,36 @@ function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): La
         taskId: node.meta?.taskId,
         critical: node.meta?.critical,
         active: node.meta?.active,
+        done: node.meta?.done,
+        milestone: node.meta?.milestone,
         duration: node.meta?.duration,
+        durationUnit: node.meta?.durationUnit,
         startDate: node.meta?.startDate,
       },
-      position: {
-        x: position.x - size.width / 2,
-        y: position.y - size.height / 2,
-      },
+      position,
       style: {
         width: size.width,
         height: size.height,
       },
-      parentId: node.parentId,
     }
   })
 
-  // Build edges
-  const edges: Edge[] = parsed.edges.map((edge) => {
-    return {
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      animated: edge.meta?.type === 'dependency',
-      style: {
-        stroke: edge.style === 'dotted' ? theme.accentSoft : theme.border,
-        strokeDasharray: edge.style === 'dotted' ? '5,5' : undefined,
-        strokeWidth: edge.style === 'thick' ? 2 : 1,
-      },
-      label: edge.label,
-      markerEnd: { type: MarkerType.ArrowClosed },
-    }
-  })
+  const edges: Edge[] = parsed.edges.map((edge) => ({
+    id: edge.id,
+    source: edge.source,
+    target: edge.target,
+    type: 'smoothstep',
+    animated: edge.meta?.type === 'dependency',
+    style: {
+      stroke: edge.style === 'dotted' ? theme.accent : theme.border,
+      strokeDasharray: edge.style === 'dotted' ? '5,5' : undefined,
+      strokeWidth: edge.style === 'thick' ? 2.4 : 1.6,
+    },
+    label: edge.label,
+    markerEnd: { type: MarkerType.ArrowClosed, color: theme.border },
+  }))
 
-  return { nodes, edges }
+  return { nodes: [...sectionNodes, ...taskNodes], edges }
 }
 
 

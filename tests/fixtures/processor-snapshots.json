@@ -1,5 +1,32 @@
 [
   {
+    "fixture": "flowchart-subgraph.mmd",
+    "parser": "flowchart",
+    "direction": "TB",
+    "nodeCount": 8,
+    "edgeCount": 5,
+    "warningCount": 0,
+    "nodeIds": [
+      "API",
+      "Backend",
+      "Button",
+      "DB",
+      "External",
+      "Frontend",
+      "Payment",
+      "UI"
+    ],
+    "edgeLabels": [],
+    "edgeSummaries": [
+      "API->DB",
+      "API->Payment",
+      "Button->API",
+      "Payment->API",
+      "UI->Button"
+    ],
+    "warnings": []
+  },
+  {
     "fixture": "sequence.mmd",
     "parser": "sequence",
     "direction": "LR",
@@ -420,6 +447,39 @@
     ],
     "warnings": [
       "Skipped unsupported ER statement at line 4: ???"
+    ]
+  },
+  {
+    "fixture": "gantt-basic.mmd",
+    "parser": "gantt",
+    "direction": "LR",
+    "nodeCount": 9,
+    "edgeCount": 3,
+    "warningCount": 4,
+    "nodeIds": [
+      "section-0",
+      "section-1",
+      "section-2",
+      "task-a1",
+      "task-a2",
+      "task-a3",
+      "task-a4",
+      "task-a5",
+      "task-ga"
+    ],
+    "edgeLabels": [
+      "depends on"
+    ],
+    "edgeSummaries": [
+      "task-a1->task-a2:depends on",
+      "task-a2->task-a4:depends on",
+      "task-a4->task-a5:depends on"
+    ],
+    "warnings": [
+      "Gantt line 10: missing or invalid start date for task \"Deployment\"",
+      "Gantt line 6: missing or invalid start date for task \"Task B\"",
+      "Gantt line 9: missing or invalid start date for task \"Test Phase\"",
+      "Gantt title: Project Timeline"
     ]
   }
 ]

@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseClassDiagram } from '../src/diagram/processors/classProcessor'
 import { parseErDiagram } from '../src/diagram/processors/erProcessor'
+import { parseFlowchartDiagram } from '../src/diagram/processors/flowchartProcessor'
+import { parseGanttDiagram } from '../src/diagram/processors/ganttProcessor'
 import { parseSequenceDiagram } from '../src/diagram/processors/sequenceProcessor'
 import { parseStateDiagram } from '../src/diagram/processors/stateProcessor'
 
-export type ParserName = 'sequence' | 'state' | 'class' | 'er'
+export type ParserName = 'flowchart' | 'sequence' | 'state' | 'class' | 'er' | 'gantt'
 
 export type SnapshotEntry = {
   fixture: string
@@ -21,6 +23,7 @@ export type SnapshotEntry = {
 }
 
 const TARGETS: Array<{ fixture: string; parser: ParserName }> = [
+  { fixture: 'flowchart-subgraph.mmd', parser: 'flowchart' },
   { fixture: 'sequence.mmd', parser: 'sequence' },
   { fixture: 'sequence-advanced.mmd', parser: 'sequence' },
   { fixture: 'sequence-kitchen-sink.mmd', parser: 'sequence' },
@@ -34,6 +37,7 @@ const TARGETS: Array<{ fixture: string; parser: ParserName }> = [
   { fixture: 'er.mmd', parser: 'er' },
   { fixture: 'er-advanced.mmd', parser: 'er' },
   { fixture: 'er-malformed.mmd', parser: 'er' },
+  { fixture: 'gantt-basic.mmd', parser: 'gantt' },
 ]
 
 const SNAPSHOT_FILE = join(process.cwd(), 'tests', 'fixtures', 'processor-snapshots.json')
@@ -43,6 +47,10 @@ function fixture(name: string) {
 }
 
 function parseByName(parser: ParserName, text: string) {
+  if (parser === 'flowchart') {
+    return parseFlowchartDiagram(text)
+  }
+
   if (parser === 'sequence') {
     return parseSequenceDiagram(text)
   }
@@ -53,6 +61,10 @@ function parseByName(parser: ParserName, text: string) {
 
   if (parser === 'class') {
     return parseClassDiagram(text)
+  }
+
+  if (parser === 'gantt') {
+    return parseGanttDiagram(text)
   }
 
   return parseErDiagram(text)

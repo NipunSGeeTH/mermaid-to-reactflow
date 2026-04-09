@@ -3,10 +3,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseClassDiagram } from '../src/diagram/processors/classProcessor'
 import { parseErDiagram } from '../src/diagram/processors/erProcessor'
+import { parseFlowchartDiagram } from '../src/diagram/processors/flowchartProcessor'
+import { parseGanttDiagram } from '../src/diagram/processors/ganttProcessor'
 import { parseSequenceDiagram } from '../src/diagram/processors/sequenceProcessor'
 import { parseStateDiagram } from '../src/diagram/processors/stateProcessor'
 
-type ParserName = 'sequence' | 'state' | 'class' | 'er'
+type ParserName = 'flowchart' | 'sequence' | 'state' | 'class' | 'er' | 'gantt'
 
 type SnapshotExpectation = {
   fixture: string
@@ -30,6 +32,10 @@ function fixture(name: string) {
 }
 
 function parseByName(parser: ParserName, text: string) {
+  if (parser === 'flowchart') {
+    return parseFlowchartDiagram(text)
+  }
+
   if (parser === 'sequence') {
     return parseSequenceDiagram(text)
   }
@@ -40,6 +46,10 @@ function parseByName(parser: ParserName, text: string) {
 
   if (parser === 'class') {
     return parseClassDiagram(text)
+  }
+
+  if (parser === 'gantt') {
+    return parseGanttDiagram(text)
   }
 
   return parseErDiagram(text)

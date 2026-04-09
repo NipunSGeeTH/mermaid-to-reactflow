@@ -8,7 +8,10 @@ type GanttNodeData = {
   taskId?: string
   critical?: boolean
   active?: boolean
+  done?: boolean
+  milestone?: boolean
   duration?: number
+  durationUnit?: string
   startDate?: string
 }
 
@@ -17,14 +20,16 @@ export function GanttNode({ data }: NodeProps<GanttNodeData>) {
   const theme = getDiagramTheme(data.diagramType)
   const isCritical = data.critical || false
   const isActive = data.active || false
+  const isDone = data.done || false
+  const isMilestone = data.milestone || false
 
   // Parse label to extract task name and date
   const [taskName, ...dateParts] = data.label.split('\n')
   const dateInfo = dateParts.join('\n')
 
-  const bgColor = isActive ? '#fbbf24' : isCritical ? '#ef4444' : theme.surface
+  const bgColor = isDone ? '#86efac' : isActive ? '#fbbf24' : isCritical ? '#ef4444' : theme.surface
   const borderColor = isActive ? '#d97706' : isCritical ? '#dc2626' : theme.border
-  const hoverBgColor = isActive ? '#fcd34d' : isCritical ? '#f87171' : theme.accentSoft
+  const hoverBgColor = isDone ? '#bbf7d0' : isActive ? '#fcd34d' : isCritical ? '#f87171' : theme.accentSoft
 
   return (
     <div
@@ -37,8 +42,8 @@ export function GanttNode({ data }: NodeProps<GanttNodeData>) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 8,
-        border: `2px solid ${isHovered ? '#' + (borderColor.substring(1)) : borderColor}`,
+        borderRadius: isMilestone ? 999 : 8,
+        border: `2px solid ${borderColor}`,
         background: `linear-gradient(180deg, ${isHovered ? hoverBgColor : bgColor}, #ffffff)`,
         boxShadow: isHovered
           ? `0 0 0 3px ${bgColor}40, 0 12px 24px ${theme.shadow}`
@@ -93,7 +98,7 @@ export function GanttNode({ data }: NodeProps<GanttNodeData>) {
               textTransform: 'uppercase',
             }}
           >
-            ⚠️ Critical
+            Critical
           </span>
         )}
 
@@ -106,7 +111,33 @@ export function GanttNode({ data }: NodeProps<GanttNodeData>) {
               textTransform: 'uppercase',
             }}
           >
-            ▶ Active
+            Active
+          </span>
+        )}
+
+        {isDone && (
+          <span
+            style={{
+              fontSize: '0.65rem',
+              color: '#166534',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+            }}
+          >
+            Done
+          </span>
+        )}
+
+        {isMilestone && (
+          <span
+            style={{
+              fontSize: '0.65rem',
+              color: '#7c3aed',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+            }}
+          >
+            Milestone
           </span>
         )}
       </div>
