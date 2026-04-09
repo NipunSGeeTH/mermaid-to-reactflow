@@ -130,46 +130,6 @@ h2 {
   font-size: 0.9rem;
 }
 
-.canvas-legend {
-  display: flex;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.command-panel {
-  display: inline-flex;
-  gap: 0.4rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.command-panel input {
-  border: 1px solid #cbd5e1;
-  border-radius: 999px;
-  padding: 0.34rem 0.62rem;
-  font: inherit;
-  width: 7rem;
-}
-
-.canvas-legend-badge,
-.canvas-legend-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.3rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.canvas-legend-chip {
-  background: #f8fafc;
-  color: #334155;
-  border: 1px solid #cbd5e1;
-}
-
 .inline-buttons {
   display: flex;
   gap: 0.45rem;

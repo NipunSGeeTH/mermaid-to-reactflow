@@ -84,27 +84,6 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       <Handle type="target" position={Position.Top} style={{ background: theme.accent }} />
       <div
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          marginBottom: '0.45rem',
-          padding: '0.2rem 0.5rem',
-          borderRadius: 999,
-          background: theme.accentSoft,
-          color: theme.border,
-          fontSize: '0.72rem',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          textTransform: 'uppercase',
-        }}
-      >
-        {theme.name}
-        {data.meta?.className ? <span style={{ opacity: 0.75 }}>| {data.meta.className}</span> : null}
-        {data.meta?.icon ? <span style={{ opacity: 0.75 }}>| {data.meta.icon}</span> : null}
-        {data.shape ? <span style={{ opacity: 0.75 }}>• {data.shape}</span> : null}
-      </div>
-      <div
-        style={{
           fontSize: '0.95rem',
           fontWeight: 700,
           lineHeight: 1.35,
