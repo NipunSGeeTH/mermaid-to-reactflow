@@ -1,6 +1,18 @@
 export type FlowDirection = 'TB' | 'LR' | 'RL' | 'BT'
 
-export type NodeShape = 'rect' | 'round' | 'circle' | 'diamond' | 'stadium'
+export type NodeShape =
+  | 'rect'
+  | 'round'
+  | 'circle'
+  | 'diamond'
+  | 'stadium'
+  | 'hexagon'
+  | 'parallelogram'
+  | 'parallelogramAlt'
+  | 'cylinder'
+  | 'trapezoid'
+  | 'trapezoidAlt'
+  | 'subroutine'
 
 export type NodeRole = 'generic' | 'participant' | 'event' | 'state' | 'stateGroup' | 'class' | 'entity'
 

@@ -129,6 +129,56 @@ D --> E`
     expect(parsed.data.edges.some((edge) => edge.source === 'C' && edge.target === 'D')).toBe(true)
   })
 
+  it('parses Mermaid v10+ node config syntax with @{ shape: ... }', () => {
+    const text = `flowchart TD
+      A[Gateway]@{ shape: hexagon } --> B@{ shape: cylinder, label: "Warehouse" }
+      B --> C@{ shape: parallelogram }
+      C --> D@{ shape: trapezoidAlt }`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const a = parsed.data.nodes.find((node) => node.id === 'A')
+    const b = parsed.data.nodes.find((node) => node.id === 'B')
+    const c = parsed.data.nodes.find((node) => node.id === 'C')
+    const d = parsed.data.nodes.find((node) => node.id === 'D')
+
+    expect(a?.shape).toBe('hexagon')
+    expect(b?.shape).toBe('cylinder')
+    expect(b?.label).toBe('Warehouse')
+    expect(c?.shape).toBe('parallelogram')
+    expect(d?.shape).toBe('trapezoidAlt')
+  })
+
+  it('parses additional legacy flowchart shape syntaxes', () => {
+    const text = `flowchart LR
+      H{{Hex}}
+      P[/Para/]
+      PL[\\ParaAlt\\]
+      T[\\Trap/]
+      TA[/TrapAlt\\]
+      DB[(Store)]
+      S[[Subroutine]]
+      H --> P --> PL --> T --> TA --> DB --> S`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.shape === 'hexagon')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'parallelogram')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'parallelogramAlt')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'trapezoid')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'trapezoidAlt')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'cylinder')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'subroutine')).toBe(true)
+  })
+
   it('parses classDef styles and click metadata for nodes', () => {
     const text = `flowchart LR
       A[Landing]

@@ -1097,10 +1097,10 @@ export function buildReactFlowState(
       style: {
         width: size.width,
         height: size.height,
-        borderRadius: node.shape === 'circle' ? 999 : node.shape === 'round' ? 16 : theme.nodeRadius,
+        borderRadius: 0,
         borderColor: theme.border,
-        background: diagramType === 'flowchart' ? theme.surface : 'transparent',
-        borderWidth: diagramType === 'flowchart' ? 2 : 0,
+        background: 'transparent',
+        borderWidth: 0,
         padding: 0,
         boxSizing: 'border-box',
       },

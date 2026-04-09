@@ -2,10 +2,11 @@ import { Handle, Position, type NodeProps } from 'reactflow'
 import { useState } from 'react'
 import type { DiagramType } from './detectDiagramType'
 import { getDiagramTheme } from './diagramTheme'
+import type { NodeShape } from './types'
 
 type DiagramNodeData = {
   label: string
-  shape?: string
+  shape?: NodeShape
   diagramType: DiagramType
   meta?: {
     className?: string
@@ -22,18 +23,55 @@ type DiagramNodeData = {
   }
 }
 
-const SHAPE_RADIUS: Record<string, number> = {
+const SHAPE_RADIUS: Record<NodeShape, number> = {
   rect: 10,
   round: 16,
   circle: 999,
   diamond: 16,
   stadium: 999,
+  hexagon: 0,
+  parallelogram: 0,
+  parallelogramAlt: 0,
+  cylinder: 16,
+  trapezoid: 0,
+  trapezoidAlt: 0,
+  subroutine: 10,
+}
+
+function getShapeClipPath(shape: NodeShape | undefined) {
+  if (shape === 'diamond') {
+    return 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
+  }
+
+  if (shape === 'hexagon') {
+    return 'polygon(16% 0%, 84% 0%, 100% 50%, 84% 100%, 16% 100%, 0% 50%)'
+  }
+
+  if (shape === 'parallelogram') {
+    return 'polygon(12% 0%, 100% 0%, 88% 100%, 0% 100%)'
+  }
+
+  if (shape === 'parallelogramAlt') {
+    return 'polygon(0% 0%, 88% 0%, 100% 100%, 12% 100%)'
+  }
+
+  if (shape === 'trapezoid') {
+    return 'polygon(12% 0%, 88% 0%, 100% 100%, 0% 100%)'
+  }
+
+  if (shape === 'trapezoidAlt') {
+    return 'polygon(0% 0%, 100% 0%, 88% 100%, 12% 100%)'
+  }
+
+  return undefined
 }
 
 export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
   const [isHovered, setIsHovered] = useState(false)
   const theme = getDiagramTheme(data.diagramType)
-  const shapeRadius = SHAPE_RADIUS[data.shape || 'rect'] ?? theme.nodeRadius
+  const shape = data.shape || 'rect'
+  const shapeRadius = SHAPE_RADIUS[shape] ?? theme.nodeRadius
+  const clipPath = getShapeClipPath(shape)
   const customBorder = data.meta?.stroke || theme.border
   const customBackground = data.meta?.fill || theme.surface
   const customTextColor = data.meta?.color || '#0f172a'
@@ -64,10 +102,13 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       onDoubleClick={onNodeClick}
       title={data.meta?.clickTooltip || data.meta?.clickHref || data.meta?.clickAction || undefined}
       style={{
+        position: 'relative',
+        overflow: 'visible',
         minWidth: 170,
         maxWidth: 240,
         padding: '0.75rem 0.9rem',
-        borderRadius: shapeRadius,
+        borderRadius: shape === 'subroutine' ? 10 : shapeRadius,
+        clipPath,
         border: `${Number.isFinite(customStrokeWidth) && customStrokeWidth > 0 ? customStrokeWidth : 2}px solid ${isHovered ? theme.accent : customBorder}`,
         background: isHovered
           ? `linear-gradient(180deg, ${theme.accentSoft}, #ffffff)`
@@ -81,6 +122,64 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
         transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
       }}
     >
+      {shape === 'cylinder' ? (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              left: 10,
+              right: 10,
+              top: -8,
+              height: 16,
+              border: `2px solid ${isHovered ? theme.accent : customBorder}`,
+              borderRadius: '50%',
+              background: '#ffffffcc',
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              left: 10,
+              right: 10,
+              bottom: -8,
+              height: 16,
+              border: `2px solid ${isHovered ? theme.accent : customBorder}`,
+              borderRadius: '50%',
+              background: '#ffffffb3',
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      ) : null}
+      {shape === 'subroutine' ? (
+        <>
+          <div
+            style={{
+              position: 'absolute',
+              left: 8,
+              top: 6,
+              bottom: 6,
+              width: 2,
+              background: isHovered ? theme.accent : customBorder,
+              opacity: 0.75,
+              pointerEvents: 'none',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              right: 8,
+              top: 6,
+              bottom: 6,
+              width: 2,
+              background: isHovered ? theme.accent : customBorder,
+              opacity: 0.75,
+              pointerEvents: 'none',
+            }}
+          />
+        </>
+      ) : null}
       <Handle type="target" position={Position.Top} style={{ background: theme.accent }} />
       <div
         style={{

@@ -36,6 +36,55 @@ type LinkStyleDirective = {
   className?: string
 }
 
+function normalizeShapeName(rawShape: string): NodeShape | null {
+  const normalized = rawShape.trim().toLowerCase()
+  const aliases: Record<string, NodeShape> = {
+    rect: 'rect',
+    rectangle: 'rect',
+    rounded: 'round',
+    round: 'round',
+    circle: 'circle',
+    diamond: 'diamond',
+    rhombus: 'diamond',
+    stadium: 'stadium',
+    pill: 'stadium',
+    hexagon: 'hexagon',
+    para: 'parallelogram',
+    parallelogram: 'parallelogram',
+    parallelogramalt: 'parallelogramAlt',
+    cylinder: 'cylinder',
+    cyl: 'cylinder',
+    database: 'cylinder',
+    trapezoid: 'trapezoid',
+    trapezoidalt: 'trapezoidAlt',
+    subroutine: 'subroutine',
+  }
+
+  return aliases[normalized] || null
+}
+
+function parseNodeConfig(raw: string): { shape?: NodeShape; label?: string } {
+  const shapeMatch = raw.match(/\bshape\s*:\s*([A-Za-z0-9_-]+)/i)
+  const labelMatch = raw.match(/\blabel\s*:\s*"([^"]+)"/i)
+
+  return {
+    shape: shapeMatch ? normalizeShapeName(shapeMatch[1]) || undefined : undefined,
+    label: labelMatch ? labelMatch[1].trim() : undefined,
+  }
+}
+
+function extractAnnotatedNode(rawValue: string): { base: string; config: { shape?: NodeShape; label?: string } } {
+  const match = rawValue.trim().match(/^(.*?)\s*@\{\s*(.+)\s*\}\s*$/)
+  if (!match) {
+    return { base: rawValue.trim(), config: {} }
+  }
+
+  return {
+    base: match[1].trim(),
+    config: parseNodeConfig(match[2]),
+  }
+}
+
 function parseSubgraphStart(line: string): { id: string; title: string } | null {
   const raw = line.trim()
   if (!/^subgraph\b/i.test(raw)) {
@@ -65,36 +114,76 @@ function parseSubgraphStart(line: string): { id: string; title: string } | null 
 }
 
 function parseNodeRef(rawValue: string): NodeRef | null {
-  const raw = rawValue.trim()
+  const { base, config } = extractAnnotatedNode(rawValue)
+  const raw = base
 
   const circle = raw.match(/^([A-Za-z0-9_:-]+)\(\((.+)\)\)$/)
   if (circle) {
-    return { id: circle[1], label: circle[2].trim(), shape: 'circle' }
+    return { id: circle[1], label: config.label || circle[2].trim(), shape: config.shape || 'circle' }
+  }
+
+  const hexagon = raw.match(/^([A-Za-z0-9_:-]+)\{\{(.+)\}\}$/)
+  if (hexagon) {
+    return { id: hexagon[1], label: config.label || hexagon[2].trim(), shape: config.shape || 'hexagon' }
   }
 
   const diamond = raw.match(/^([A-Za-z0-9_:-]+)\{(.+)\}$/)
   if (diamond) {
-    return { id: diamond[1], label: diamond[2].trim(), shape: 'diamond' }
+    return { id: diamond[1], label: config.label || diamond[2].trim(), shape: config.shape || 'diamond' }
+  }
+
+  const subroutine = raw.match(/^([A-Za-z0-9_:-]+)\[\[(.+)\]\]$/)
+  if (subroutine) {
+    return { id: subroutine[1], label: config.label || subroutine[2].trim(), shape: config.shape || 'subroutine' }
+  }
+
+  const cylinder = raw.match(/^([A-Za-z0-9_:-]+)\[\((.+)\)\]$/)
+  if (cylinder) {
+    return { id: cylinder[1], label: config.label || cylinder[2].trim(), shape: config.shape || 'cylinder' }
+  }
+
+  const parallelogram = raw.match(/^([A-Za-z0-9_:-]+)\[\/(.+)\/\]$/)
+  if (parallelogram) {
+    return { id: parallelogram[1], label: config.label || parallelogram[2].trim(), shape: config.shape || 'parallelogram' }
+  }
+
+  const parallelogramAlt = raw.match(/^([A-Za-z0-9_:-]+)\[\\(.+)\\\]$/)
+  if (parallelogramAlt) {
+    return { id: parallelogramAlt[1], label: config.label || parallelogramAlt[2].trim(), shape: config.shape || 'parallelogramAlt' }
+  }
+
+  const trapezoid = raw.match(/^([A-Za-z0-9_:-]+)\[\\(.+)\/\]$/)
+  if (trapezoid) {
+    return { id: trapezoid[1], label: config.label || trapezoid[2].trim(), shape: config.shape || 'trapezoid' }
+  }
+
+  const trapezoidAlt = raw.match(/^([A-Za-z0-9_:-]+)\[\/(.+)\\\]$/)
+  if (trapezoidAlt) {
+    return { id: trapezoidAlt[1], label: config.label || trapezoidAlt[2].trim(), shape: config.shape || 'trapezoidAlt' }
   }
 
   const stadium = raw.match(/^([A-Za-z0-9_:-]+)\(\[(.+)\]\)$/)
   if (stadium) {
-    return { id: stadium[1], label: stadium[2].trim(), shape: 'stadium' }
+    return { id: stadium[1], label: config.label || stadium[2].trim(), shape: config.shape || 'stadium' }
   }
 
   const round = raw.match(/^([A-Za-z0-9_:-]+)\((.+)\)$/)
   if (round) {
-    return { id: round[1], label: round[2].trim(), shape: 'round' }
+    return { id: round[1], label: config.label || round[2].trim(), shape: config.shape || 'round' }
   }
 
   const rect = raw.match(/^([A-Za-z0-9_:-]+)\[(.+)\]$/)
   if (rect) {
-    return { id: rect[1], label: rect[2].trim(), shape: 'rect' }
+    return { id: rect[1], label: config.label || rect[2].trim(), shape: config.shape || 'rect' }
   }
 
   const plain = raw.match(/^([A-Za-z0-9_:-]+)$/)
   if (plain) {
-    return { id: plain[1] }
+    return {
+      id: plain[1],
+      label: config.label,
+      shape: config.shape,
+    }
   }
 
   return null
@@ -135,10 +224,48 @@ function parseFlowDirection(raw: string): FlowDirection | null {
 }
 
 function splitNodeParts(raw: string) {
-  return raw
-    .split(/\s*[&,]\s*/)
-    .map((part) => part.trim())
-    .filter(Boolean)
+  const parts: string[] = []
+  let current = ''
+  let parenDepth = 0
+  let bracketDepth = 0
+  let braceDepth = 0
+  let inQuote = false
+
+  for (let index = 0; index < raw.length; index += 1) {
+    const ch = raw[index]
+
+    if (ch === '"') {
+      inQuote = !inQuote
+      current += ch
+      continue
+    }
+
+    if (!inQuote) {
+      if (ch === '(') parenDepth += 1
+      if (ch === ')') parenDepth = Math.max(parenDepth - 1, 0)
+      if (ch === '[') bracketDepth += 1
+      if (ch === ']') bracketDepth = Math.max(bracketDepth - 1, 0)
+      if (ch === '{') braceDepth += 1
+      if (ch === '}') braceDepth = Math.max(braceDepth - 1, 0)
+
+      const isTopLevel = parenDepth === 0 && bracketDepth === 0 && braceDepth === 0
+      if (isTopLevel && (ch === '&' || ch === ',')) {
+        if (current.trim()) {
+          parts.push(current.trim())
+        }
+        current = ''
+        continue
+      }
+    }
+
+    current += ch
+  }
+
+  if (current.trim()) {
+    parts.push(current.trim())
+  }
+
+  return parts
 }
 
 function parseNodeRefList(rawValue: string): NodeRef[] | null {
@@ -182,9 +309,9 @@ function parseClassDefStatement(statement: string): { name: string; style: Class
     } else if (key === 'color') {
       style.color = rawValue
     } else if (key === 'shape') {
-      const normalized = rawValue.toLowerCase()
-      if (normalized === 'rect' || normalized === 'round' || normalized === 'circle' || normalized === 'diamond' || normalized === 'stadium') {
-        style.shape = normalized as NodeShape
+      const normalizedShape = normalizeShapeName(rawValue)
+      if (normalizedShape) {
+        style.shape = normalizedShape
       }
     } else if (key === 'icon') {
       style.icon = rawValue
