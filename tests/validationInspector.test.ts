@@ -51,4 +51,17 @@ end`
       result.warnings.some((warning) => warning.includes('Potential unsupported syntax for flowchart')),
     ).toBe(false)
   })
+
+  it('does not flag valid sequence diagram syntax as unsupported', () => {
+    const text = `sequenceDiagram
+  participant U as User
+  participant API as Backend API
+  U->>API: Request chart
+  API->>API: Validate cache
+  API-->>U: Response with nodes`
+
+    const issues = inspectUnsupportedSyntax(text, 'sequenceDiagram')
+
+    expect(issues).toHaveLength(0)
+  })
 })

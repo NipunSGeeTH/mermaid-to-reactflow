@@ -15,6 +15,29 @@ const TOKENS_BY_DIAGRAM: Record<string, string[]> = {
   erDiagram: ['||--', '}o--', '::', '{'],
 }
 
+const SEQUENCE_MESSAGE_OPERATORS = ['-->>', '->>', '-->', '->', '-x', '--x'] as const
+
+function isLikelySequenceStatement(line: string) {
+  const trimmed = line.trim()
+  if (!trimmed) {
+    return true
+  }
+
+  if (/^sequenceDiagram\b/i.test(trimmed)) {
+    return true
+  }
+
+  if (/^(participant|actor|note|alt|opt|loop|par|rect|break|critical|activate|deactivate|autonumber|box|end)\b/i.test(trimmed)) {
+    return true
+  }
+
+  if (SEQUENCE_MESSAGE_OPERATORS.some((operator) => trimmed.includes(operator))) {
+    return true
+  }
+
+  return false
+}
+
 function isLikelyFlowchartStatement(line: string) {
   const trimmed = line.trim()
   if (!trimmed) {
@@ -72,6 +95,10 @@ export function inspectUnsupportedSyntax(text: string, diagramType: DiagramType)
           fallback: 'Generic mapping will keep textual representation.',
         })
       }
+      continue
+    }
+
+    if (diagramType === 'sequenceDiagram' && isLikelySequenceStatement(line)) {
       continue
     }
 
