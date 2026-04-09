@@ -47,6 +47,23 @@
   font-size: 0.88rem;
 }
 
+.mode-toggle {
+  border: 1px solid rgba(30, 64, 175, 0.28);
+  border-radius: 999px;
+  background: rgba(219, 234, 254, 0.7);
+  color: #1e3a8a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.mode-toggle:hover {
+  background: rgba(191, 219, 254, 0.8);
+  border-color: rgba(30, 64, 175, 0.45);
+}
+
 textarea {
   flex: 1;
   min-height: 320px;
@@ -77,6 +94,59 @@ textarea {
 .flow-view {
   width: 100%;
   height: 100%;
+}
+
+.workspace--presentation {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace--presentation .editor-pane {
+  display: none;
+}
+
+.workspace--presentation .canvas-pane .panel-header {
+  display: none;
+}
+
+.app-shell--presentation {
+  padding: 10px;
+}
+
+.app-shell--presentation .workspace {
+  min-height: calc(100vh - 20px);
+}
+
+.presentation-exit-zone {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 74px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  z-index: 1000;
+}
+
+.presentation-close-btn {
+  margin-top: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.42rem 0.9rem;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.presentation-exit-zone:hover .presentation-close-btn,
+.presentation-close-btn:focus-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 @media (max-width: 980px) {

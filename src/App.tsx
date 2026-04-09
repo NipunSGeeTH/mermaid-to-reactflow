@@ -44,6 +44,7 @@ const SAMPLE_SOURCE = `flowchart LR
 
 function App() {
   const [source, setSource] = useState(SAMPLE_SOURCE)
+  const [viewerMode, setViewerMode] = useState<'preview' | 'presentation'>('preview')
   const fallbackResult = useMemo(() => buildDiagramFromMermaid(SAMPLE_SOURCE), [])
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
 
@@ -66,9 +67,26 @@ function App() {
     reactFlowRef.current.fitView({ padding: 0.2, duration: 200 })
   }, [activeResult])
 
+  useEffect(() => {
+    if (viewerMode !== 'presentation') {
+      return
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setViewerMode('preview')
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [viewerMode])
+
   return (
-    <main className="app-shell">
-      <section className="workspace">
+    <main className={`app-shell ${viewerMode === 'presentation' ? 'app-shell--presentation' : ''}`}>
+      <section className={`workspace ${viewerMode === 'presentation' ? 'workspace--presentation' : ''}`}>
         <div className="editor-pane">
           <div className="panel-header panel-header--stacked">
             <div>
@@ -91,6 +109,15 @@ function App() {
               <h2>Preview</h2>
               <p>{result.diagramType}</p>
             </div>
+            <button
+              type="button"
+              className="mode-toggle"
+              onClick={() =>
+                setViewerMode((current) => (current === 'preview' ? 'presentation' : 'preview'))
+              }
+            >
+              {viewerMode === 'presentation' ? 'Exit presentation' : 'Presentation mode'}
+            </button>
           </div>
           <div className="canvas">
             <ReactFlow
@@ -123,6 +150,17 @@ function App() {
           </div>
         </div>
       </section>
+      {viewerMode === 'presentation' ? (
+        <div className="presentation-exit-zone" aria-hidden="true">
+          <button
+            type="button"
+            className="presentation-close-btn"
+            onClick={() => setViewerMode('preview')}
+          >
+            Close
+          </button>
+        </div>
+      ) : null}
     </main>
   )
 }
