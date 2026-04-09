@@ -31,5 +31,6 @@ describe('compatibility matrix', () => {
     expect(summary.overallPercent).toBeLessThanOrEqual(100)
     expect(summary.diagramTotal).toBeGreaterThan(0)
     expect(summary.directiveTotal).toBeGreaterThan(0)
+    expect(summary.overallPercent).toBe(100)
   })
 })

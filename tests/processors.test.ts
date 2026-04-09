@@ -5,6 +5,7 @@ import { parseClassDiagram } from '../src/diagram/processors/classProcessor'
 import { parseErDiagram } from '../src/diagram/processors/erProcessor'
 import { parseFlowchartDiagram } from '../src/diagram/processors/flowchartProcessor'
 import { parseGanttDiagram } from '../src/diagram/processors/ganttProcessor'
+import { parseByDiagramType } from '../src/diagram/processors/registry'
 import { parseSequenceDiagram } from '../src/diagram/processors/sequenceProcessor'
 import { parseStateDiagram } from '../src/diagram/processors/stateProcessor'
 
@@ -663,5 +664,37 @@ describe('gantt processor', () => {
     expect(parsed.data.warnings.some((warning) => warning.includes('missing or invalid start date'))).toBe(true)
     expect(parsed.data.warnings.some((warning) => warning.includes('missing duration'))).toBe(true)
     expect(parsed.data.warnings.some((warning) => warning.includes('unknown task'))).toBe(true)
+  })
+})
+
+describe('block and packet processors', () => {
+  it('parses block-beta content through the shared registry', () => {
+    const parsed = parseByDiagramType(`block-beta
+      A[Start]
+      B[Middle]
+      C[End]`, 'block')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.length).toBeGreaterThan(0)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(0)
+  })
+
+  it('parses packet-beta content through the shared registry', () => {
+    const parsed = parseByDiagramType(`packet-beta
+      A[Ingress]
+      B[Processing]
+      C[Egress]`, 'packet')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.length).toBeGreaterThan(0)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(0)
   })
 })
