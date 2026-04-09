@@ -1015,7 +1015,7 @@ function applyFlowchartSubgraphLayout(nodes: Node[]) {
       }
     }
 
-    groupNode.type = 'default'
+    groupNode.type = 'flowGroupNode'
     groupNode.draggable = false
     groupNode.selectable = false
     groupNode.style = {
@@ -1080,7 +1080,7 @@ export function buildReactFlowState(
     const position = graph.node(node.id)
     return {
       id: node.id,
-      type: diagramType === 'flowchart' && node.role === 'stateGroup' ? 'default' : getNodeType(diagramType),
+      type: diagramType === 'flowchart' && node.role === 'stateGroup' ? 'flowGroupNode' : getNodeType(diagramType),
       data: {
         label: node.label,
         shape: node.shape,
@@ -1112,10 +1112,19 @@ export function buildReactFlowState(
   }
 
   const edges: Edge[] = parsed.edges.map((edge) => {
+    const edgeStroke = String(edge.meta?.edgeStroke || theme.edge)
+    const edgeStrokeWidth = Number(String(edge.meta?.edgeStrokeWidth || '').replace('px', ''))
+    const parsedDash = String(edge.meta?.edgeStrokeDasharray || '')
+    const labelColor = String(edge.meta?.edgeLabelColor || '')
+
     const style: Edge['style'] = {
-      stroke: theme.edge,
-      strokeWidth: edge.style === 'thick' ? 2.8 : 1.8,
-      strokeDasharray: edge.style === 'dotted' ? '5 4' : undefined,
+      stroke: edgeStroke,
+      strokeWidth: Number.isFinite(edgeStrokeWidth) && edgeStrokeWidth > 0
+        ? edgeStrokeWidth
+        : edge.style === 'thick'
+          ? 2.8
+          : 1.8,
+      strokeDasharray: parsedDash || (edge.style === 'dotted' ? '5 4' : undefined),
     }
 
     const edgeType =
@@ -1131,9 +1140,10 @@ export function buildReactFlowState(
       target: edge.target,
       type: edgeType as Edge['type'],
       label: edge.label,
+      labelStyle: labelColor ? { fill: labelColor, color: labelColor, fontWeight: 700 } : undefined,
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: theme.edge,
+        color: edgeStroke,
       },
       style,
     }

@@ -13,7 +13,10 @@ type DiagramNodeData = {
     stroke?: string
     strokeWidth?: string
     color?: string
+    icon?: string
     clickHref?: string
+    clickAction?: string
+    clickArgs?: string
     clickTarget?: string
     clickTooltip?: string
   }
@@ -34,13 +37,24 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
   const customBorder = data.meta?.stroke || theme.border
   const customBackground = data.meta?.fill || theme.surface
   const customTextColor = data.meta?.color || '#0f172a'
+  const customStrokeWidth = Number(String(data.meta?.strokeWidth || '').replace('px', ''))
+  const interactive = Boolean(data.meta?.clickHref || data.meta?.clickAction)
 
   const onNodeClick = () => {
-    if (!data.meta?.clickHref) {
+    if (data.meta?.clickHref) {
+      window.open(data.meta.clickHref, data.meta.clickTarget || '_blank', 'noopener,noreferrer')
       return
     }
 
-    window.open(data.meta.clickHref, data.meta.clickTarget || '_blank', 'noopener,noreferrer')
+    if (data.meta?.clickAction) {
+      const detail = {
+        action: data.meta.clickAction,
+        args: data.meta.clickArgs,
+        label: data.label,
+      }
+
+      window.dispatchEvent(new CustomEvent('mermaid-node-action', { detail }))
+    }
   }
 
   return (
@@ -48,13 +62,13 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onDoubleClick={onNodeClick}
-      title={data.meta?.clickTooltip || data.meta?.clickHref || undefined}
+      title={data.meta?.clickTooltip || data.meta?.clickHref || data.meta?.clickAction || undefined}
       style={{
         minWidth: 170,
         maxWidth: 240,
         padding: '0.75rem 0.9rem',
         borderRadius: shapeRadius,
-        border: `2px solid ${isHovered ? theme.accent : customBorder}`,
+        border: `${Number.isFinite(customStrokeWidth) && customStrokeWidth > 0 ? customStrokeWidth : 2}px solid ${isHovered ? theme.accent : customBorder}`,
         background: isHovered
           ? `linear-gradient(180deg, ${theme.accentSoft}, #ffffff)`
           : `linear-gradient(180deg, ${customBackground}, #ffffff)`,
@@ -62,7 +76,7 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
           ? `0 0 0 3px ${theme.accentSoft}, 0 12px 24px ${theme.shadow}`
           : `0 12px 24px ${theme.shadow}`,
         color: customTextColor,
-        cursor: data.meta?.clickHref ? 'pointer' : 'default',
+        cursor: interactive ? 'pointer' : 'default',
         transition: 'all 0.2s ease-in-out',
         transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
       }}
@@ -86,6 +100,7 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       >
         {theme.name}
         {data.meta?.className ? <span style={{ opacity: 0.75 }}>| {data.meta.className}</span> : null}
+        {data.meta?.icon ? <span style={{ opacity: 0.75 }}>| {data.meta.icon}</span> : null}
         {data.shape ? <span style={{ opacity: 0.75 }}>• {data.shape}</span> : null}
       </div>
       <div

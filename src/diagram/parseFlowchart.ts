@@ -21,6 +21,19 @@ type ClassStyle = {
   stroke?: string
   strokeWidth?: string
   color?: string
+  shape?: NodeShape
+  icon?: string
+  strokeDasharray?: string
+}
+
+type ClickAction =
+  | { mode: 'href'; href: string; tooltip?: string; target?: string }
+  | { mode: 'action'; action: string; args?: string; tooltip?: string }
+
+type LinkStyleDirective = {
+  indexes: number[] | null
+  style?: ClassStyle
+  className?: string
 }
 
 function parseSubgraphStart(line: string): { id: string; title: string } | null {
@@ -168,6 +181,15 @@ function parseClassDefStatement(statement: string): { name: string; style: Class
       style.strokeWidth = rawValue
     } else if (key === 'color') {
       style.color = rawValue
+    } else if (key === 'shape') {
+      const normalized = rawValue.toLowerCase()
+      if (normalized === 'rect' || normalized === 'round' || normalized === 'circle' || normalized === 'diamond' || normalized === 'stadium') {
+        style.shape = normalized as NodeShape
+      }
+    } else if (key === 'icon') {
+      style.icon = rawValue
+    } else if (key === 'stroke-dasharray') {
+      style.strokeDasharray = rawValue
     }
   }
 
@@ -193,18 +215,111 @@ function parseClassAssignStatement(statement: string): { nodeIds: string[]; clas
 }
 
 function parseClickStatement(statement: string):
-  | { nodeId: string; href: string; tooltip?: string; target?: string }
+  | { nodeId: string; action: ClickAction }
   | null {
-  const matched = statement.match(/^click\s+([A-Za-z0-9_:-]+)\s+(?:href\s+)?"([^"]+)"(?:\s+"([^"]+)")?(?:\s+(_blank|_self|_parent|_top))?$/i)
+  const hrefMatch = statement.match(/^click\s+([A-Za-z0-9_:-]+)\s+(?:href\s+)?"([^"]+)"(?:\s+"([^"]+)")?(?:\s+(_blank|_self|_parent|_top))?$/i)
+  if (hrefMatch) {
+    return {
+      nodeId: hrefMatch[1],
+      action: {
+        mode: 'href',
+        href: hrefMatch[2],
+        tooltip: hrefMatch[3],
+        target: hrefMatch[4],
+      },
+    }
+  }
+
+  const callMatch = statement.match(/^click\s+([A-Za-z0-9_:-]+)\s+call\s+([A-Za-z0-9_$.]+(?:\([^)]*\))?)(?:\s+"([^"]+)")?$/i)
+  if (callMatch) {
+    const actionRaw = callMatch[2]
+    const actionName = actionRaw.includes('(') ? actionRaw.slice(0, actionRaw.indexOf('(')) : actionRaw
+    const actionArgs = actionRaw.includes('(') ? actionRaw.slice(actionRaw.indexOf('(') + 1, actionRaw.lastIndexOf(')')) : ''
+    return {
+      nodeId: callMatch[1],
+      action: {
+        mode: 'action',
+        action: actionName,
+        args: actionArgs || undefined,
+        tooltip: callMatch[3],
+      },
+    }
+  }
+
+  const callbackMatch = statement.match(/^click\s+([A-Za-z0-9_:-]+)\s+([A-Za-z0-9_$.]+)(?:\s+"([^"]+)")?$/i)
+  if (callbackMatch) {
+    return {
+      nodeId: callbackMatch[1],
+      action: {
+        mode: 'action',
+        action: callbackMatch[2],
+        tooltip: callbackMatch[3],
+      },
+    }
+  }
+
+  return null
+}
+
+function parseStyleChunks(raw: string): ClassStyle {
+  const style: ClassStyle = {}
+  for (const chunk of raw.split(',')) {
+    const [rawKey, rawValue] = chunk.split(':').map((part) => part.trim())
+    if (!rawKey || !rawValue) {
+      continue
+    }
+
+    const key = rawKey.toLowerCase()
+    if (key === 'fill') {
+      style.fill = rawValue
+    } else if (key === 'stroke') {
+      style.stroke = rawValue
+    } else if (key === 'stroke-width') {
+      style.strokeWidth = rawValue
+    } else if (key === 'color') {
+      style.color = rawValue
+    } else if (key === 'stroke-dasharray') {
+      style.strokeDasharray = rawValue
+    }
+  }
+  return style
+}
+
+function parseLinkStyleStatement(statement: string): LinkStyleDirective | null {
+  const matched = statement.match(/^linkStyle\s+(.+)$/i)
   if (!matched) {
     return null
   }
 
+  const remainder = matched[1].trim()
+  const firstSpace = remainder.indexOf(' ')
+  if (firstSpace === -1) {
+    return null
+  }
+
+  const selectorRaw = remainder.slice(0, firstSpace).trim()
+  const styleRaw = remainder.slice(firstSpace + 1).trim()
+  if (!styleRaw) {
+    return null
+  }
+
+  const indexes = selectorRaw.toLowerCase() === 'default'
+    ? null
+    : selectorRaw
+        .split(',')
+        .map((part) => Number(part.trim()))
+        .filter((value) => Number.isInteger(value) && value >= 0)
+
+  if (styleRaw.includes(':')) {
+    return {
+      indexes,
+      style: parseStyleChunks(styleRaw),
+    }
+  }
+
   return {
-    nodeId: matched[1],
-    href: matched[2],
-    tooltip: matched[3],
-    target: matched[4],
+    indexes,
+    className: styleRaw,
   }
 }
 
@@ -240,7 +355,8 @@ export function parseFlowchart(text: string): ParseResult {
   const subgraphDirections = new Map<string, FlowDirection>()
   const classDefs = new Map<string, ClassStyle>()
   const classAssignments = new Map<string, string>()
-  const clickLinks = new Map<string, { href: string; tooltip?: string; target?: string }>()
+  const clickActions = new Map<string, ClickAction>()
+  const linkStyleDirectives: LinkStyleDirective[] = []
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const fullLine = lines[lineIndex]
@@ -331,11 +447,13 @@ export function parseFlowchart(text: string): ParseResult {
 
       const clickStatement = parseClickStatement(statement)
       if (clickStatement) {
-        clickLinks.set(clickStatement.nodeId, {
-          href: clickStatement.href,
-          tooltip: clickStatement.tooltip,
-          target: clickStatement.target,
-        })
+        clickActions.set(clickStatement.nodeId, clickStatement.action)
+        continue
+      }
+
+      const linkStyle = parseLinkStyleStatement(statement)
+      if (linkStyle) {
+        linkStyleDirectives.push(linkStyle)
         continue
       }
 
@@ -462,26 +580,70 @@ export function parseFlowchart(text: string): ParseResult {
         stroke: classStyle?.stroke,
         strokeWidth: classStyle?.strokeWidth,
         color: classStyle?.color,
+        icon: classStyle?.icon,
       },
+      shape: classStyle?.shape || node.shape,
     })
   }
 
-  for (const [nodeId, clickLink] of clickLinks.entries()) {
+  for (const [nodeId, clickAction] of clickActions.entries()) {
     const node = nodes.get(nodeId)
     if (!node) {
       warnings.push(`Skipped click action for unknown node: ${nodeId}`)
       continue
     }
 
+    const clickMeta = clickAction.mode === 'href'
+      ? {
+          clickHref: clickAction.href,
+          clickTooltip: clickAction.tooltip,
+          clickTarget: clickAction.target,
+        }
+      : {
+          clickAction: clickAction.action,
+          clickArgs: clickAction.args,
+          clickTooltip: clickAction.tooltip,
+        }
+
     nodes.set(nodeId, {
       ...node,
       meta: {
         ...(node.meta || {}),
-        clickHref: clickLink.href,
-        clickTooltip: clickLink.tooltip,
-        clickTarget: clickLink.target,
+        ...clickMeta,
       },
     })
+  }
+
+  for (const directive of linkStyleDirectives) {
+    const classStyle = directive.className ? classDefs.get(directive.className) : undefined
+    const mergedStyle = {
+      ...(classStyle || {}),
+      ...(directive.style || {}),
+    }
+
+    const targets = directive.indexes === null
+      ? edges.map((_, index) => index)
+      : directive.indexes
+
+    for (const edgeIndex of targets) {
+      const edge = edges[edgeIndex]
+      if (!edge) {
+        warnings.push(`Skipped linkStyle for unknown edge index: ${edgeIndex}`)
+        continue
+      }
+
+      edges[edgeIndex] = {
+        ...edge,
+        meta: {
+          ...(edge.meta || {}),
+          edgeStroke: mergedStyle.stroke,
+          edgeStrokeWidth: mergedStyle.strokeWidth,
+          edgeLabelColor: mergedStyle.color,
+          edgeStrokeDasharray: mergedStyle.strokeDasharray,
+          edgeClassName: directive.className,
+        },
+      }
+    }
   }
 
   const data: ParsedFlowchart = {

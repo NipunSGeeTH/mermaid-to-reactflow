@@ -132,7 +132,7 @@ D --> E`
   it('parses classDef styles and click metadata for nodes', () => {
     const text = `flowchart LR
       A[Landing]
-      classDef highlight fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#92400e
+      classDef highlight fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#92400e,shape:round,icon:spark
       class A highlight
       click A "https://example.com" "Open details" _blank`
     const parsed = parseFlowchartDiagram(text)
@@ -148,9 +148,51 @@ D --> E`
     expect(nodeA?.meta?.stroke).toBe('#d97706')
     expect(nodeA?.meta?.strokeWidth).toBe('3px')
     expect(nodeA?.meta?.color).toBe('#92400e')
+    expect(nodeA?.shape).toBe('round')
+    expect(nodeA?.meta?.icon).toBe('spark')
     expect(nodeA?.meta?.clickHref).toBe('https://example.com')
     expect(nodeA?.meta?.clickTooltip).toBe('Open details')
     expect(nodeA?.meta?.clickTarget).toBe('_blank')
+  })
+
+  it('parses click callback actions with call syntax', () => {
+    const text = `flowchart LR
+      A[Dashboard]
+      click A call openDashboard("main") "Open dashboard"`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const nodeA = parsed.data.nodes.find((node) => node.id === 'A')
+    expect(nodeA?.meta?.clickAction).toBe('openDashboard')
+    expect(nodeA?.meta?.clickArgs).toBe('"main"')
+    expect(nodeA?.meta?.clickTooltip).toBe('Open dashboard')
+  })
+
+  it('parses linkStyle directives with inline and class-based edge styles', () => {
+    const text = `flowchart LR
+      A --> B
+      B --> C
+      classDef warm stroke:#f97316,stroke-width:4px,color:#9a3412,stroke-dasharray:7 4
+      linkStyle 0 stroke:#2563eb,stroke-width:3px,color:#1e3a8a
+      linkStyle 1 warm`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.edges[0]?.meta?.edgeStroke).toBe('#2563eb')
+    expect(parsed.data.edges[0]?.meta?.edgeStrokeWidth).toBe('3px')
+    expect(parsed.data.edges[0]?.meta?.edgeLabelColor).toBe('#1e3a8a')
+    expect(parsed.data.edges[1]?.meta?.edgeStroke).toBe('#f97316')
+    expect(parsed.data.edges[1]?.meta?.edgeStrokeWidth).toBe('4px')
+    expect(parsed.data.edges[1]?.meta?.edgeLabelColor).toBe('#9a3412')
+    expect(parsed.data.edges[1]?.meta?.edgeStrokeDasharray).toBe('7 4')
   })
 
   it('parses subgraph direction statements', () => {

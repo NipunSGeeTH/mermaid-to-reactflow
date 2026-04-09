@@ -15,6 +15,7 @@ import 'reactflow/dist/style.css'
 import { ClassNode } from './diagram/ClassNode'
 import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
+import { FlowGroupNode } from './diagram/FlowGroupNode'
 import { GanttNode } from './diagram/GanttNode'
 import { SequenceMessageNode } from './diagram/SequenceMessageNode'
 import { SequenceNoteNode } from './diagram/SequenceNoteNode'
@@ -28,6 +29,7 @@ import './App.css'
 
 const nodeTypes = {
   diagramNode: DiagramNode,
+  flowGroupNode: FlowGroupNode,
   ganttNode: GanttNode,
   sequenceParticipantNode: SequenceParticipantNode,
   sequenceGroupNode: SequenceGroupNode,
@@ -47,7 +49,7 @@ type WarningGroup = {
 
 function getLegendItems(diagramType: string) {
   if (diagramType === 'flowchart') {
-    return ['Node cards', 'Directed edges', 'Direction controls']
+    return ['Node cards', 'Directed edges', 'Subgraph badges', 'Collapse groups']
   }
 
   if (diagramType === 'sequenceDiagram') {
@@ -78,6 +80,21 @@ const SAMPLE = `flowchart LR
   B -->|valid| C[Transform graph]
   B -.->|invalid| D[Show error]
   C ==> E((React Flow))`
+
+const SAMPLE_FLOW_ADVANCED = `flowchart TB
+  subgraph UI[Frontend UI]
+    direction LR
+    A[Dashboard] --> B & C
+    B[Reports]
+    C[Alerts]
+  end
+
+  B,C --> D[API]
+  classDef highlighted fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#92400e,icon:star,shape:round
+  class A highlighted
+  click A call openDashboard("A") "Open callback"
+  linkStyle 0,1 stroke:#dc2626,stroke-width:2px,color:#b91c1c
+  linkStyle default stroke:#0f172a,color:#0f172a`
 
 const SAMPLE_SEQUENCE = `sequenceDiagram
   participant U as User
@@ -288,12 +305,82 @@ function applySequenceGroupVisibility(
   }
 }
 
+function applyFlowchartGroupVisibility(
+  nodes: Node[],
+  edges: Edge[],
+  collapsedGroups: Set<string>,
+  onToggleGroup: (groupId: string) => void,
+): { nodes: Node[]; edges: Edge[] } {
+  const groupNodes = nodes.filter((node) => node.type === 'flowGroupNode')
+  if (groupNodes.length === 0) {
+    return { nodes, edges }
+  }
+
+  const hiddenNodeIds = new Set<string>()
+  const groupIds = new Set(groupNodes.map((group) => group.id))
+
+  for (const node of nodes) {
+    const parentId = String((node.data as { parentId?: string } | undefined)?.parentId || '')
+    if (parentId && collapsedGroups.has(parentId)) {
+      hiddenNodeIds.add(node.id)
+    }
+  }
+
+  const nextNodes = nodes.map((node) => {
+    if (node.type === 'flowGroupNode') {
+      const childCount = nodes.filter(
+        (candidate) => String((candidate.data as { parentId?: string } | undefined)?.parentId || '') === node.id,
+      ).length
+      const subgraphDirection = String(
+        ((node.data as { meta?: { subgraphDirection?: string } } | undefined)?.meta?.subgraphDirection || 'TB'),
+      )
+
+      return {
+        ...node,
+        data: {
+          ...(node.data || {}),
+          diagramType: 'flowchart',
+          collapsed: collapsedGroups.has(node.id),
+          childCount,
+          subgraphDirection,
+          onToggle: () => onToggleGroup(node.id),
+        },
+      }
+    }
+
+    const parentId = String((node.data as { parentId?: string } | undefined)?.parentId || '')
+    if (!parentId || !groupIds.has(parentId)) {
+      return node
+    }
+
+    return {
+      ...node,
+      hidden: hiddenNodeIds.has(node.id),
+    }
+  })
+
+  const nextEdges = edges.map((edge) => {
+    const hidden = hiddenNodeIds.has(edge.source) || hiddenNodeIds.has(edge.target)
+    return {
+      ...edge,
+      hidden,
+    }
+  })
+
+  return {
+    nodes: nextNodes,
+    edges: nextEdges,
+  }
+}
+
 function App() {
   const [source, setSource] = useState(SAMPLE)
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set())
+  const [collapsedFlowGroups, setCollapsedFlowGroups] = useState<Set<string>>(() => new Set())
   const [showWarnings, setShowWarnings] = useState(true)
   const [autoFitOnParse, setAutoFitOnParse] = useState(true)
   const [lockNodes, setLockNodes] = useState(false)
+  const [actionFeedback, setActionFeedback] = useState<string | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
   const [lastGoodResult, setLastGoodResult] = useState<PipelineResult>(() =>
     buildDiagramFromMermaid(SAMPLE),
@@ -319,6 +406,22 @@ function App() {
         next.delete(label)
       } else {
         next.add(label)
+      }
+      return next
+    })
+  }, [])
+
+  const toggleFlowGroup = useCallback((groupId: string) => {
+    if (!groupId) {
+      return
+    }
+
+    setCollapsedFlowGroups((current) => {
+      const next = new Set(current)
+      if (next.has(groupId)) {
+        next.delete(groupId)
+      } else {
+        next.add(groupId)
       }
       return next
     })
@@ -355,23 +458,66 @@ function App() {
     })
   }, [activeResult])
 
-  const displayResult = useMemo(() => {
-    if (activeResult.diagramType !== 'sequenceDiagram') {
-      return activeResult
+  useEffect(() => {
+    if (activeResult.diagramType !== 'flowchart') {
+      setCollapsedFlowGroups((current) => (current.size === 0 ? current : new Set()))
+      return
     }
 
-    const projected = applySequenceGroupVisibility(
-      activeResult.nodes,
-      activeResult.edges,
-      collapsedGroups,
-      toggleGroup,
+    const availableGroupIds = new Set(
+      activeResult.nodes.filter((node) => node.type === 'flowGroupNode').map((node) => node.id),
     )
 
-    return {
-      ...activeResult,
-      ...projected,
+    setCollapsedFlowGroups((current) => {
+      const filtered = new Set(Array.from(current).filter((groupId) => availableGroupIds.has(groupId)))
+      if (filtered.size === current.size) {
+        let unchanged = true
+        for (const groupId of filtered) {
+          if (!current.has(groupId)) {
+            unchanged = false
+            break
+          }
+        }
+        if (unchanged) {
+          return current
+        }
+      }
+
+      return filtered
+    })
+  }, [activeResult])
+
+  const displayResult = useMemo(() => {
+    if (activeResult.diagramType === 'sequenceDiagram') {
+      const projected = applySequenceGroupVisibility(
+        activeResult.nodes,
+        activeResult.edges,
+        collapsedGroups,
+        toggleGroup,
+      )
+
+      return {
+        ...activeResult,
+        ...projected,
+      }
     }
-  }, [activeResult, collapsedGroups, toggleGroup])
+
+    if (activeResult.diagramType === 'flowchart') {
+      const projected = applyFlowchartGroupVisibility(
+        activeResult.nodes,
+        activeResult.edges,
+        collapsedFlowGroups,
+        toggleFlowGroup,
+      )
+
+      return {
+        ...activeResult,
+        ...projected,
+      }
+    }
+
+    return activeResult
+  }, [activeResult, collapsedFlowGroups, collapsedGroups, toggleFlowGroup, toggleGroup])
 
   const theme = getDiagramTheme(activeResult.diagramType)
   const groupedWarnings = useMemo(() => groupWarnings(result.warnings), [result.warnings])
@@ -390,6 +536,30 @@ function App() {
 
     reactFlowRef.current.fitView({ padding: 0.2, duration: 200 })
   }, [displayResult, autoFitOnParse])
+
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const custom = event as CustomEvent<{ action?: string; args?: string; label?: string }>
+      const action = String(custom.detail?.action || '')
+      const args = String(custom.detail?.args || '')
+      const label = String(custom.detail?.label || '')
+      if (!action) {
+        return
+      }
+
+      const globalHandler = (window as unknown as { mermaidNodeActionHandler?: (payload: { action: string; args?: string; label?: string }) => void }).mermaidNodeActionHandler
+      if (typeof globalHandler === 'function') {
+        globalHandler({ action, args, label })
+      }
+
+      setActionFeedback(`Action ${action}${args ? `(${args})` : ''} from ${label || 'node'}`)
+    }
+
+    window.addEventListener('mermaid-node-action', listener)
+    return () => {
+      window.removeEventListener('mermaid-node-action', listener)
+    }
+  }, [])
 
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {
@@ -434,6 +604,9 @@ function App() {
               <button type="button" onClick={() => setSource(SAMPLE)}>
                 Flowchart sample
               </button>
+              <button type="button" onClick={() => setSource(SAMPLE_FLOW_ADVANCED)}>
+                Flowchart advanced
+              </button>
               <button type="button" onClick={() => setSource(SAMPLE_SEQUENCE)}>
                 Sequence sample
               </button>
@@ -472,6 +645,7 @@ function App() {
           />
 
           {result.error ? <p className="error-text">{result.error}</p> : null}
+          {actionFeedback ? <p className="action-text">{actionFeedback}</p> : null}
 
           {showWarnings && groupedWarnings.length > 0 ? (
             <div className="warning-panel">

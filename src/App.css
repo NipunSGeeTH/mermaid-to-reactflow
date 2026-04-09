@@ -172,6 +172,16 @@ textarea {
   font-weight: 600;
 }
 
+.action-text {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  background: #ecfeff;
+  color: #0f766e;
+  border-top: 1px solid #bae6fd;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
 .warning-list {
   margin: 0;
   padding: 0.85rem 1.5rem 1rem;
