@@ -754,7 +754,7 @@ function buildStateNodeSizes(nodes: ParsedNode[]) {
         height: STATE_HEADER_HEIGHT + STATE_PADDING * 2 + stackedHeight + gaps,
       }
     } else if (node.id.startsWith('start_end__')) {
-      size = { width: 60, height: 60 }
+      size = { width: 128, height: 44 }
     } else {
       size = { width: 220, height: 86 }
     }
@@ -1046,8 +1046,8 @@ function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): La
         label: section.label,
       },
       position,
-      draggable: false,
-      selectable: false,
+      draggable: true,
+      selectable: true,
       style: {
         width: maxSectionWidth,
         height: sectionHeight,
@@ -1066,6 +1066,14 @@ function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): La
   const taskNodes: Node[] = tasks.map((node) => {
     const size = { width: 190, height: 74 }
     const position = taskPositionMap.get(node.id) || { x: sectionLeft + taskOffsetX, y: sectionTopStart + taskOffsetY }
+    const sectionId = String(node.parentId || '')
+    const sectionPosition = sectionId ? sectionPositionMap.get(sectionId) : undefined
+    const relativePosition = sectionPosition
+      ? {
+          x: position.x - sectionPosition.x,
+          y: position.y - sectionPosition.y,
+        }
+      : position
 
     return {
       id: node.id,
@@ -1084,7 +1092,9 @@ function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): La
         durationUnit: node.meta?.durationUnit,
         startDate: node.meta?.startDate,
       },
-      position,
+      position: relativePosition,
+      parentNode: sectionId || undefined,
+      extent: sectionId ? 'parent' : undefined,
       style: {
         width: size.width,
         height: size.height,

@@ -41,4 +41,20 @@ describe('gantt layout', () => {
     expect(edgeSummaries).toContain('task-a2->task-a4')
     expect(edgeSummaries).toContain('task-a4->task-a5')
   })
+
+  it('parents gantt tasks to their section lane so moving the section moves its tasks', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const layout = buildReactFlowState(parsed.data, 'gantt')
+    const sectionNode = layout.nodes.find((node) => node.id === 'section-0')
+    const taskNode = layout.nodes.find((node) => node.id === 'task-a1')
+
+    expect(sectionNode?.draggable).toBe(true)
+    expect(taskNode?.parentNode).toBe('section-0')
+    expect(taskNode?.extent).toBe('parent')
+  })
 })

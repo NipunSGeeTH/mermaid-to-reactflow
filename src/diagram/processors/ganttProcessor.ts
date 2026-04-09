@@ -142,27 +142,32 @@ function parseGanttText(text: string): GanttDiagram {
         let duration: number | undefined
         let durationUnit: GanttTask['durationUnit']
         const dependencies: string[] = []
+        let sawRecognizedTimingToken = false
 
         for (const part of configParts) {
           const normalized = normalizeFlag(part)
 
           if (FLAG_SET.has(normalized)) {
+            sawRecognizedTimingToken = true
             continue
           }
 
           if (normalized === taskId.toLowerCase()) {
+            sawRecognizedTimingToken = true
             continue
           }
 
           if (normalized.startsWith('after ')) {
             const depId = part.slice(part.toLowerCase().indexOf('after ') + 6).trim()
             dependencies.push(depId)
+            sawRecognizedTimingToken = true
             continue
           }
 
           const parsedDate = parseDate(part)
           if (parsedDate) {
             startDate = parsedDate
+            sawRecognizedTimingToken = true
             continue
           }
 
@@ -170,10 +175,13 @@ function parseGanttText(text: string): GanttDiagram {
           if (parsedDuration) {
             duration = parsedDuration.value
             durationUnit = parsedDuration.unit
+            sawRecognizedTimingToken = true
             continue
           }
 
-          diagram.warnings.push(`Gantt line ${i + 1}: ignored token "${part}"`) 
+          if (!sawRecognizedTimingToken) {
+            diagram.warnings.push(`Gantt line ${i + 1}: ignored token "${part}"`)
+          }
         }
 
         if (!startDate) {
