@@ -97,5 +97,8 @@ describe('flowchart subgraph layout', () => {
 
     const groupNodes = layout.nodes.filter((node) => node.type === 'flowGroupNode')
     expect(groupNodes.length).toBeGreaterThanOrEqual(8)
+
+    const serviceNode = layout.nodes.find((node) => node.id === 'S4')
+    expect(serviceNode?.parentNode).toBe('CORE')
   })
 })

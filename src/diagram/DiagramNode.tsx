@@ -66,6 +66,34 @@ function getShapeClipPath(shape: NodeShape | undefined) {
   return undefined
 }
 
+function getShapeOutlinePoints(shape: NodeShape | undefined) {
+  if (shape === 'diamond') {
+    return '50,2 98,50 50,98 2,50'
+  }
+
+  if (shape === 'hexagon') {
+    return '16,2 84,2 98,50 84,98 16,98 2,50'
+  }
+
+  if (shape === 'parallelogram') {
+    return '12,2 98,2 88,98 2,98'
+  }
+
+  if (shape === 'parallelogramAlt') {
+    return '2,2 88,2 98,98 12,98'
+  }
+
+  if (shape === 'trapezoid') {
+    return '12,2 88,2 98,98 2,98'
+  }
+
+  if (shape === 'trapezoidAlt') {
+    return '2,2 98,2 88,98 12,98'
+  }
+
+  return null
+}
+
 function getHandleCoordinates(shape: NodeShape, side: 'top' | 'right' | 'bottom' | 'left') {
   if (shape === 'parallelogram') {
     if (side === 'top') return { x: '62%', y: '0%' }
@@ -118,6 +146,18 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
   const customTextColor = data.meta?.color || '#0f172a'
   const customStrokeWidth = Number(String(data.meta?.strokeWidth || '').replace('px', ''))
   const interactive = Boolean(data.meta?.clickHref || data.meta?.clickAction)
+  const isDiamond = shape === 'diamond'
+  const centerAlignedShape =
+    shape === 'diamond' ||
+    shape === 'circle' ||
+    shape === 'hexagon' ||
+    shape === 'parallelogram' ||
+    shape === 'parallelogramAlt' ||
+    shape === 'trapezoid' ||
+    shape === 'trapezoidAlt'
+  const outlineColor = isHovered ? theme.accent : customBorder
+  const effectiveOutlineWidth = Number.isFinite(customStrokeWidth) && customStrokeWidth > 0 ? customStrokeWidth : 1
+  const outlinePoints = getShapeOutlinePoints(shape)
 
   const onNodeClick = () => {
     if (data.meta?.clickHref) {
@@ -145,12 +185,13 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       style={{
         position: 'relative',
         overflow: 'visible',
-        minWidth: 170,
-        maxWidth: 240,
-        padding: '0.75rem 0.9rem',
+        width: '100%',
+        height: '100%',
+        minWidth: 130,
+        padding: centerAlignedShape ? '0.55rem 0.65rem' : '0.75rem 0.9rem',
         borderRadius: shape === 'subroutine' ? 10 : shapeRadius,
         clipPath,
-        border: `${Number.isFinite(customStrokeWidth) && customStrokeWidth > 0 ? customStrokeWidth : 2}px solid ${isHovered ? theme.accent : customBorder}`,
+        border: `${effectiveOutlineWidth}px solid ${outlineColor}`,
         background: isHovered
           ? `linear-gradient(180deg, ${theme.accentSoft}, #ffffff)`
           : `linear-gradient(180deg, ${customBackground}, #ffffff)`,
@@ -161,8 +202,56 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
         cursor: interactive ? 'pointer' : 'default',
         transition: 'all 0.2s ease-in-out',
         transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
+        display: 'flex',
+        alignItems: centerAlignedShape ? 'center' : 'flex-start',
+        justifyContent: centerAlignedShape ? 'center' : 'flex-start',
       }}
     >
+      {isDiamond ? (
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            opacity: 0.65,
+          }}
+        >
+          <polygon
+            points="50,2 98,50 50,98 2,50"
+            fill="none"
+            stroke={outlineColor}
+            strokeWidth={1}
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
+      {outlinePoints ? (
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+            opacity: 0.8,
+          }}
+        >
+          <polygon
+            points={outlinePoints}
+            fill="none"
+            stroke={outlineColor}
+            strokeWidth={1}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : null}
       {shape === 'cylinder' ? (
         <>
           <div
@@ -238,6 +327,8 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
           lineHeight: 1.35,
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
+          textAlign: centerAlignedShape ? 'center' : 'left',
+          maxWidth: centerAlignedShape ? '72%' : '100%',
         }}
       >
         {data.label}

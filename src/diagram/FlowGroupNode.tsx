@@ -15,7 +15,8 @@ export function FlowGroupNode({ data }: NodeProps<FlowGroupNodeData>) {
         border: '1px solid #47556966',
         background: 'linear-gradient(180deg, #dbeafe, rgba(255,255,255,0.9))',
         boxShadow: 'inset 0 1px 0 #ffffff, inset 0 0 0 1px #2563eb26, 0 10px 18px -16px #1e40af',
-        pointerEvents: 'none',
+        pointerEvents: 'auto',
+        cursor: 'grab',
         position: 'relative',
         opacity: 1,
       }}

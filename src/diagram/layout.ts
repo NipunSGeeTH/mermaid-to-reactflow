@@ -920,6 +920,32 @@ function getNodeSize(node: ParsedNode, diagramType: DiagramType): NodeSize {
     }
   }
 
+  if (diagramType === 'flowchart') {
+    if (node.shape === 'diamond') {
+      return { width: 180, height: 180 }
+    }
+
+    if (node.shape === 'circle') {
+      return { width: 132, height: 132 }
+    }
+
+    if (node.shape === 'hexagon') {
+      return { width: 196, height: 116 }
+    }
+
+    if (node.shape === 'parallelogram' || node.shape === 'parallelogramAlt' || node.shape === 'trapezoid' || node.shape === 'trapezoidAlt') {
+      return { width: 208, height: 108 }
+    }
+
+    if (node.shape === 'cylinder') {
+      return { width: 194, height: 104 }
+    }
+
+    if (node.shape === 'subroutine') {
+      return { width: 204, height: 84 }
+    }
+  }
+
   return { width: 180, height: 56 }
 }
 
@@ -1174,8 +1200,8 @@ function applyFlowchartSubgraphLayout(nodes: Node[]) {
     }
 
     groupNode.type = 'flowGroupNode'
-    groupNode.draggable = false
-    groupNode.selectable = false
+    groupNode.draggable = true
+    groupNode.selectable = true
     groupNode.style = {
       ...(groupNode.style || {}),
       width,
@@ -1187,6 +1213,41 @@ function applyFlowchartSubgraphLayout(nodes: Node[]) {
       fontWeight: 700,
       padding: '10px 14px',
       boxShadow: '0 8px 18px rgba(51, 65, 85, 0.14)',
+    }
+  }
+
+  // Convert grouped children to React Flow parented nodes so dragging a group moves all descendants.
+  const absolutePositionById = new Map<string, { x: number; y: number }>()
+  for (const node of nodes) {
+    absolutePositionById.set(node.id, {
+      x: node.position.x,
+      y: node.position.y,
+    })
+  }
+
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+  for (const node of nodes) {
+    const parentId = String((node.data as { parentId?: string } | undefined)?.parentId || '')
+    if (!parentId) {
+      continue
+    }
+
+    const parent = nodeById.get(parentId)
+    if (!parent) {
+      continue
+    }
+
+    const childAbsolute = absolutePositionById.get(node.id)
+    const parentAbsolute = absolutePositionById.get(parentId)
+    if (!childAbsolute || !parentAbsolute) {
+      continue
+    }
+
+    node.parentNode = parentId
+    node.extent = 'parent'
+    node.position = {
+      x: childAbsolute.x - parentAbsolute.x,
+      y: childAbsolute.y - parentAbsolute.y,
     }
   }
 }
@@ -1271,13 +1332,35 @@ export function buildReactFlowState(
 
   const geometryByNodeId = new Map<string, AnchorGeometry>()
 
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+
+  const getAbsolutePosition = (node: Node): { x: number; y: number } => {
+    let x = node.position.x
+    let y = node.position.y
+    let parentId = node.parentNode
+
+    while (parentId) {
+      const parent = nodeById.get(parentId)
+      if (!parent) {
+        break
+      }
+
+      x += parent.position.x
+      y += parent.position.y
+      parentId = parent.parentNode
+    }
+
+    return { x, y }
+  }
+
   for (const node of nodes) {
     const width = Number((node.style as { width?: number } | undefined)?.width || 0)
     const height = Number((node.style as { height?: number } | undefined)?.height || 0)
+    const absolute = getAbsolutePosition(node)
     geometryByNodeId.set(node.id, {
       center: {
-        x: node.position.x + width / 2,
-        y: node.position.y + height / 2,
+        x: absolute.x + width / 2,
+        y: absolute.y + height / 2,
       },
       width,
       height,
