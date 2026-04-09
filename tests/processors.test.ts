@@ -73,6 +73,102 @@ D --> E`
     expect(parsed.data.edges.some((edge) => edge.style === 'dotted' && edge.label === 'dotted')).toBe(true)
     expect(parsed.data.edges.some((edge) => edge.style === 'thick' && edge.label === 'thick')).toBe(true)
   })
+
+  it('parses chained edge syntax in a single statement', () => {
+    const text = `flowchart LR
+      A[Start] --> B{Check} --> C[Done]`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.edges).toHaveLength(2)
+    expect(parsed.data.edges.some((edge) => edge.source === 'A' && edge.target === 'B')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.source === 'B' && edge.target === 'C')).toBe(true)
+  })
+
+  it('parses quoted and plain subgraph declarations', () => {
+    const text = `flowchart TB
+      subgraph "User Facing"
+        A[Web]
+      end
+      subgraph Services
+        B[API]
+      end
+      A --> B`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const subgraphNodes = parsed.data.nodes.filter((node) => node.role === 'stateGroup')
+    expect(subgraphNodes.some((node) => node.label === 'User Facing')).toBe(true)
+    expect(subgraphNodes.some((node) => node.label === 'Services')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'A' && node.parentId === 'User_Facing')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.id === 'B' && node.parentId === 'Services')).toBe(true)
+  })
+
+  it('parses multi-target links with ampersand and comma separators', () => {
+    const text = `flowchart LR
+      A --> B & C
+      B,C --> D`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.edges.some((edge) => edge.source === 'A' && edge.target === 'B')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.source === 'A' && edge.target === 'C')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.source === 'B' && edge.target === 'D')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.source === 'C' && edge.target === 'D')).toBe(true)
+  })
+
+  it('parses classDef styles and click metadata for nodes', () => {
+    const text = `flowchart LR
+      A[Landing]
+      classDef highlight fill:#fef3c7,stroke:#d97706,stroke-width:3px,color:#92400e
+      class A highlight
+      click A "https://example.com" "Open details" _blank`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const nodeA = parsed.data.nodes.find((node) => node.id === 'A')
+    expect(nodeA?.meta?.className).toBe('highlight')
+    expect(nodeA?.meta?.fill).toBe('#fef3c7')
+    expect(nodeA?.meta?.stroke).toBe('#d97706')
+    expect(nodeA?.meta?.strokeWidth).toBe('3px')
+    expect(nodeA?.meta?.color).toBe('#92400e')
+    expect(nodeA?.meta?.clickHref).toBe('https://example.com')
+    expect(nodeA?.meta?.clickTooltip).toBe('Open details')
+    expect(nodeA?.meta?.clickTarget).toBe('_blank')
+  })
+
+  it('parses subgraph direction statements', () => {
+    const text = `flowchart TB
+      subgraph ClusterA
+        direction LR
+        A --> B
+      end`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const cluster = parsed.data.nodes.find((node) => node.id === 'ClusterA')
+    expect(cluster?.meta?.subgraphDirection).toBe('LR')
+  })
 })
 
 describe('sequence processor', () => {

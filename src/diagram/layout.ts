@@ -956,6 +956,83 @@ function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): La
   return { nodes: [...sectionNodes, ...taskNodes], edges }
 }
 
+function applyFlowchartSubgraphLayout(nodes: Node[]) {
+  const groups = nodes.filter((node) => (node.data as { role?: string } | undefined)?.role === 'stateGroup')
+
+  const childGroups = new Map<string, Node[]>()
+  for (const node of nodes) {
+    const parentId = String((node.data as { parentId?: string } | undefined)?.parentId || '')
+    if (!parentId) {
+      continue
+    }
+
+    if (!childGroups.has(parentId)) {
+      childGroups.set(parentId, [])
+    }
+    childGroups.get(parentId)!.push(node)
+  }
+
+  for (const groupNode of groups) {
+    const children = childGroups.get(groupNode.id)
+    if (!children || children.length === 0) {
+      continue
+    }
+
+    const groupData = (groupNode.data || {}) as { meta?: { subgraphDirection?: string } }
+    const direction = String(groupData.meta?.subgraphDirection || 'TB').toUpperCase()
+    const isHorizontal = direction === 'LR' || direction === 'RL'
+
+    const sortedChildren = [...children].sort((left, right) => {
+      if (isHorizontal) {
+        return left.position.x - right.position.x
+      }
+      return left.position.y - right.position.y
+    })
+
+    const gap = 36
+    let cursorX = groupNode.position.x + 30
+    let cursorY = groupNode.position.y + 54
+    let maxWidth = 260
+    let maxHeight = 120
+
+    for (const child of sortedChildren) {
+      const childWidth = Number((child.style as { width?: number } | undefined)?.width || 180)
+      const childHeight = Number((child.style as { height?: number } | undefined)?.height || 56)
+
+      child.position = {
+        x: cursorX,
+        y: cursorY,
+      }
+
+      if (isHorizontal) {
+        cursorX += childWidth + gap
+        maxWidth = Math.max(maxWidth, cursorX - groupNode.position.x + 30)
+        maxHeight = Math.max(maxHeight, childHeight + 88)
+      } else {
+        cursorY += childHeight + gap
+        maxHeight = Math.max(maxHeight, cursorY - groupNode.position.y + 24)
+        maxWidth = Math.max(maxWidth, childWidth + 70)
+      }
+    }
+
+    groupNode.type = 'default'
+    groupNode.draggable = false
+    groupNode.selectable = false
+    groupNode.style = {
+      ...(groupNode.style || {}),
+      width: maxWidth,
+      height: maxHeight,
+      border: '2px solid #94a3b8',
+      borderRadius: 18,
+      background: 'linear-gradient(180deg, #f1f5f9, #ffffff)',
+      color: '#334155',
+      fontWeight: 700,
+      padding: '10px 14px',
+      boxShadow: '0 8px 18px rgba(51, 65, 85, 0.14)',
+    }
+  }
+}
+
 
 export function buildReactFlowState(
   parsed: ParsedFlowchart,
@@ -1003,13 +1080,15 @@ export function buildReactFlowState(
     const position = graph.node(node.id)
     return {
       id: node.id,
-      type: getNodeType(diagramType),
+      type: diagramType === 'flowchart' && node.role === 'stateGroup' ? 'default' : getNodeType(diagramType),
       data: {
         label: node.label,
         shape: node.shape,
         diagramType,
         role: node.role,
         sections: node.sections || [],
+        parentId: node.parentId,
+        meta: node.meta,
       },
       position: {
         x: position.x - size.width / 2,
@@ -1027,6 +1106,10 @@ export function buildReactFlowState(
       },
     }
   })
+
+  if (diagramType === 'flowchart') {
+    applyFlowchartSubgraphLayout(nodes)
+  }
 
   const edges: Edge[] = parsed.edges.map((edge) => {
     const style: Edge['style'] = {

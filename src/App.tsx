@@ -524,11 +524,16 @@ function App() {
               onReconnect={onReconnect}
               nodesDraggable={!lockNodes}
               nodesConnectable={!lockNodes}
+              snapToGrid
+              snapGrid={[20, 20]}
+              defaultEdgeOptions={{
+                animated: result.diagramType === 'sequenceDiagram' || result.diagramType === 'gantt',
+              }}
               style={{ width: '100%', height: '100%' }}
               fitView
             >
               <Background gap={18} size={1.2} color="#94a3b8" />
-              <MiniMap />
+              <MiniMap zoomable pannable />
               <Controls />
             </ReactFlow>
           </div>
