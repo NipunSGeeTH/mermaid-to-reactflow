@@ -2,6 +2,8 @@ import type { Edge, Node } from 'reactflow'
 import { detectDiagramType, type DiagramType } from './detectDiagramType'
 import { buildReactFlowState } from './layout'
 import { parseByDiagramType } from './processors/registry'
+import { inspectUnsupportedSyntax } from './unsupportedInspector'
+import { validateAndSanitizeMermaid } from './validation'
 
 export type PipelineResult = {
   diagramType: DiagramType
@@ -17,6 +19,14 @@ export type PipelineOptions = {
 
 const PIPELINE_CACHE_LIMIT = 40
 const PIPELINE_CACHE = new Map<string, PipelineResult>()
+
+function hashText(value: string) {
+  let hash = 5381
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 33) ^ value.charCodeAt(index)
+  }
+  return (hash >>> 0).toString(16)
+}
 
 function cloneResult(result: PipelineResult): PipelineResult {
   return {
@@ -43,21 +53,27 @@ function setPipelineCache(key: string, result: PipelineResult) {
 
 export function buildDiagramFromMermaid(text: string, options: PipelineOptions = {}): PipelineResult {
   const strictMode = Boolean(options.strict)
-  const cacheKey = `${strictMode ? 'strict' : 'permissive'}::${text}`
+  const sanitized = validateAndSanitizeMermaid(text)
+  const cacheKey = `${strictMode ? 'strict' : 'permissive'}::${hashText(sanitized.sanitizedText)}`
   const cached = PIPELINE_CACHE.get(cacheKey)
   if (cached) {
     return cloneResult(cached)
   }
 
-  const diagramType = detectDiagramType(text)
-  const parsed = parseByDiagramType(text, diagramType)
+  const diagramType = detectDiagramType(sanitized.sanitizedText)
+  const parsed = parseByDiagramType(sanitized.sanitizedText, diagramType)
+  const inspectorWarnings = inspectUnsupportedSyntax(sanitized.sanitizedText, diagramType)
+    .map((issue) => `Line ${issue.line}: ${issue.message} [${issue.token}] -> ${issue.fallback}`)
+  const validationWarnings = sanitized.issues.map((issue) =>
+    `Line ${issue.line}: ${issue.message}${issue.suggestion ? ` Suggestion: ${issue.suggestion}` : ''}`,
+  )
 
   if (!parsed.ok) {
     const result = {
       diagramType,
       nodes: [],
       edges: [],
-      warnings: [],
+      warnings: [...validationWarnings, ...inspectorWarnings],
       error: `Line ${parsed.error.line}, column ${parsed.error.column}: ${parsed.error.message}`,
     }
     setPipelineCache(cacheKey, result)
@@ -69,7 +85,7 @@ export function buildDiagramFromMermaid(text: string, options: PipelineOptions =
       diagramType,
       nodes: [],
       edges: [],
-      warnings: parsed.data.warnings,
+      warnings: [...validationWarnings, ...parsed.data.warnings, ...inspectorWarnings],
       error: `Strict mode: ${parsed.data.warnings[0]}`,
     }
     setPipelineCache(cacheKey, result)
@@ -81,7 +97,7 @@ export function buildDiagramFromMermaid(text: string, options: PipelineOptions =
     const result = {
       diagramType,
       ...state,
-      warnings: parsed.data.warnings,
+      warnings: [...validationWarnings, ...parsed.data.warnings, ...inspectorWarnings],
       error: null,
     }
     setPipelineCache(cacheKey, result)
@@ -91,7 +107,7 @@ export function buildDiagramFromMermaid(text: string, options: PipelineOptions =
       diagramType,
       nodes: [],
       edges: [],
-      warnings: parsed.data.warnings,
+      warnings: [...validationWarnings, ...parsed.data.warnings, ...inspectorWarnings],
       error: `Layout error: ${error instanceof Error ? error.message : 'unknown error'}`,
     }
     setPipelineCache(cacheKey, result)

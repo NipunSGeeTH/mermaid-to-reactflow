@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import ReactFlow, {
   Background,
   Controls,
@@ -23,6 +23,7 @@ import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
 import { SequenceGroupNode } from './diagram/SequenceGroupNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
+import { compatibilityCoverageSummary } from './diagram/compatibilityMatrix'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
 import { getDiagramTheme } from './diagram/diagramTheme'
 import './App.css'
@@ -381,6 +382,10 @@ function App() {
   const [autoFitOnParse, setAutoFitOnParse] = useState(true)
   const [lockNodes, setLockNodes] = useState(false)
   const [actionFeedback, setActionFeedback] = useState<string | null>(null)
+  const [commandNodeId, setCommandNodeId] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [viewerMode, setViewerMode] = useState<'default' | 'presentation' | 'reviewer'>('default')
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const reactFlowRef = useRef<ReactFlowInstance | null>(null)
   const [lastGoodResult, setLastGoodResult] = useState<PipelineResult>(() =>
     buildDiagramFromMermaid(SAMPLE),
@@ -520,6 +525,7 @@ function App() {
   }, [activeResult, collapsedFlowGroups, collapsedGroups, toggleFlowGroup, toggleGroup])
 
   const theme = getDiagramTheme(activeResult.diagramType)
+  const coverage = compatibilityCoverageSummary()
   const groupedWarnings = useMemo(() => groupWarnings(result.warnings), [result.warnings])
   const [nodes, setNodes, onNodesChange] = useNodesState(displayResult.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState(displayResult.edges)
@@ -568,6 +574,175 @@ function App() {
     [setEdges],
   )
 
+  const downloadTextFile = useCallback((filename: string, content: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
+  }, [])
+
+  const exportGraphJson = useCallback(() => {
+    const flowState = reactFlowRef.current?.toObject()
+    const payload = {
+      diagramType: result.diagramType,
+      source,
+      flowState,
+      warnings: result.warnings,
+    }
+    downloadTextFile('graph-export.json', `${JSON.stringify(payload, null, 2)}\n`, 'application/json')
+    setActionFeedback('Exported graph JSON.')
+  }, [downloadTextFile, result.diagramType, result.warnings, source])
+
+  const exportMermaidText = useCallback(() => {
+    downloadTextFile('diagram.mmd', `${source}\n`, 'text/plain')
+    setActionFeedback('Exported Mermaid source.')
+  }, [downloadTextFile, source])
+
+  const triggerImport = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
+
+  const onImportFile = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) {
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const text = String(reader.result || '')
+      setSource(text)
+      setActionFeedback(`Imported ${file.name}.`)
+    }
+    reader.readAsText(file)
+  }, [])
+
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {
+        setActionFeedback('Fullscreen request was blocked by browser.')
+      })
+      return
+    }
+
+    document.exitFullscreen().catch(() => {
+      setActionFeedback('Unable to exit fullscreen mode.')
+    })
+  }, [])
+
+  const runCommandAction = useCallback(
+    (action: 'focus' | 'trace' | 'highlight') => {
+      const targetId = commandNodeId.trim()
+      if (!targetId) {
+        setActionFeedback('Enter a node id for command actions.')
+        return
+      }
+
+      const targetNode = nodes.find((node) => node.id === targetId)
+      if (!targetNode) {
+        setActionFeedback(`Node ${targetId} not found.`)
+        return
+      }
+
+      if (action === 'focus' && reactFlowRef.current) {
+        reactFlowRef.current.fitView({
+          duration: 220,
+          padding: 0.28,
+          nodes: [{ id: targetId }],
+        })
+      }
+
+      if (action === 'trace' || action === 'highlight') {
+        const connectedIds = new Set<string>([targetId])
+        for (const edge of edges) {
+          if (edge.source === targetId || edge.target === targetId) {
+            connectedIds.add(edge.source)
+            connectedIds.add(edge.target)
+          }
+        }
+
+        setNodes((currentNodes) =>
+          currentNodes.map((node) => ({
+            ...node,
+            style: {
+              ...(node.style || {}),
+              opacity: connectedIds.has(node.id) ? 1 : 0.35,
+              boxShadow: connectedIds.has(node.id)
+                ? '0 0 0 3px rgba(59, 130, 246, 0.25)'
+                : (node.style as { boxShadow?: string } | undefined)?.boxShadow,
+            },
+          })),
+        )
+
+        setEdges((currentEdges) =>
+          currentEdges.map((edge) => {
+            const active = edge.source === targetId || edge.target === targetId
+            return {
+              ...edge,
+              style: {
+                ...(edge.style || {}),
+                opacity: active ? 1 : 0.3,
+                strokeWidth: active ? 3 : Number((edge.style as { strokeWidth?: number } | undefined)?.strokeWidth || 1.6),
+              },
+            }
+          }),
+        )
+      }
+
+      setActionFeedback(`Executed ${action} on node ${targetId}.`)
+    },
+    [commandNodeId, edges, nodes, setEdges, setNodes],
+  )
+
+  useEffect(() => {
+    const normalizedSearch = searchTerm.trim().toLowerCase()
+    if (!normalizedSearch) {
+      setNodes(displayResult.nodes)
+      setEdges(displayResult.edges)
+      return
+    }
+
+    const matchingIds = new Set(
+      displayResult.nodes
+        .filter((node) => {
+          const label = String((node.data as { label?: string } | undefined)?.label || '')
+          return node.id.toLowerCase().includes(normalizedSearch) || label.toLowerCase().includes(normalizedSearch)
+        })
+        .map((node) => node.id),
+    )
+
+    setNodes(
+      displayResult.nodes.map((node) => ({
+        ...node,
+        style: {
+          ...(node.style || {}),
+          opacity: matchingIds.has(node.id) ? 1 : 0.28,
+          boxShadow: matchingIds.has(node.id)
+            ? '0 0 0 3px rgba(249, 115, 22, 0.3)'
+            : (node.style as { boxShadow?: string } | undefined)?.boxShadow,
+        },
+      })),
+    )
+
+    setEdges(
+      displayResult.edges.map((edge) => {
+        const active = matchingIds.has(edge.source) || matchingIds.has(edge.target)
+        return {
+          ...edge,
+          style: {
+            ...(edge.style || {}),
+            opacity: active ? 1 : 0.24,
+          },
+        }
+      }),
+    )
+  }, [displayResult.edges, displayResult.nodes, searchTerm, setEdges, setNodes])
+
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -578,6 +753,29 @@ function App() {
           <p className="diagram-chip" style={{ background: theme.accentSoft, color: theme.border }}>
             {theme.name} mode
           </p>
+          <p className="coverage-chip">
+            Coverage {coverage.overallPercent}% ({coverage.diagramSupported}/{coverage.diagramTotal} diagrams, {coverage.directiveSupported}/{coverage.directiveTotal} directives)
+          </p>
+        </div>
+        <div className="topbar-tools">
+          <div className="inline-buttons">
+            <button type="button" onClick={() => setViewerMode('default')}>Default</button>
+            <button type="button" onClick={() => setViewerMode('presentation')}>Presentation</button>
+            <button type="button" onClick={() => setViewerMode('reviewer')}>Reviewer</button>
+            <button type="button" onClick={toggleFullscreen}>Fullscreen</button>
+          </div>
+          <div className="inline-buttons">
+            <button type="button" onClick={exportGraphJson}>Export JSON</button>
+            <button type="button" onClick={exportMermaidText}>Export Mermaid</button>
+            <button type="button" onClick={triggerImport}>Import Mermaid</button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".mmd,.txt,.mermaid"
+              onChange={onImportFile}
+              style={{ display: 'none' }}
+            />
+          </div>
         </div>
 
         {result.diagramType === 'flowchart' ? (
@@ -673,6 +871,21 @@ function App() {
                 Type: {result.diagramType} | Nodes: {nodes.length} | Edges: {edges.length}
               </p>
             </div>
+            <div className="command-panel">
+              <input
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="search id/label"
+              />
+              <input
+                value={commandNodeId}
+                onChange={(event) => setCommandNodeId(event.target.value)}
+                placeholder="node id"
+              />
+              <button type="button" onClick={() => runCommandAction('focus')}>Focus node</button>
+              <button type="button" onClick={() => runCommandAction('trace')}>Trace path</button>
+              <button type="button" onClick={() => runCommandAction('highlight')}>Highlight dependencies</button>
+            </div>
             <div className="canvas-legend">
               <span className="canvas-legend-badge" style={{ background: theme.accentSoft, color: theme.border }}>
                 {theme.name}
@@ -703,7 +916,11 @@ function App() {
               defaultEdgeOptions={{
                 animated: result.diagramType === 'sequenceDiagram' || result.diagramType === 'gantt',
               }}
-              style={{ width: '100%', height: '100%' }}
+              style={{
+                width: '100%',
+                height: '100%',
+                filter: viewerMode === 'reviewer' ? 'contrast(1.08) saturate(0.95)' : undefined,
+              }}
               fitView
             >
               <Background gap={18} size={1.2} color="#94a3b8" />

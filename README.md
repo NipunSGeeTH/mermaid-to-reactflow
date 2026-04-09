@@ -11,6 +11,65 @@ This project parses Mermaid diagram text and renders interactive React Flow grap
 - erDiagram
 - gantt
 
+## Compatibility Matrix
+
+The project now includes a compatibility matrix with status + priority tags.
+
+- Status values: `supported`, `partial`, `not supported`
+- Priority tags: `P0`, `P1`, `P2`
+
+Matrix source:
+
+- `src/diagram/compatibilityMatrix.ts`
+
+Coverage is surfaced in the app header as a live percentage.
+
+## Syntax Family Fixtures
+
+Fixture packs are available for each major Mermaid syntax family under:
+
+- `tests/fixtures/syntax/`
+
+Each family contains:
+
+- `basic`
+- `advanced`
+- `malformed`
+- `kitchen-sink`
+
+Families included:
+
+- journey
+- gantt
+- pie
+- mindmap
+- timeline
+- gitGraph
+- quadrantChart
+- requirementDiagram
+- sankey
+- xychart
+- kanban
+- architecture
+- c4
+
+Validation tests:
+
+- `tests/syntaxFamilies.test.ts`
+- `tests/compatibilityMatrix.test.ts`
+- `tests/validationInspector.test.ts`
+- `tests/performanceBudget.test.ts`
+
+## Premium Viewer Controls
+
+The preview pane includes interactive command actions:
+
+- Focus node
+- Trace path
+- Highlight dependencies
+
+Flowchart groups also support collapse/expand controls with subgraph badges.
+
 ## Quick Start
 
 - Install dependencies: `npm install`
