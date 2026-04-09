@@ -66,6 +66,47 @@ function getShapeClipPath(shape: NodeShape | undefined) {
   return undefined
 }
 
+function getHandleCoordinates(shape: NodeShape, side: 'top' | 'right' | 'bottom' | 'left') {
+  if (shape === 'parallelogram') {
+    if (side === 'top') return { x: '62%', y: '0%' }
+    if (side === 'bottom') return { x: '38%', y: '100%' }
+  }
+
+  if (shape === 'parallelogramAlt') {
+    if (side === 'top') return { x: '38%', y: '0%' }
+    if (side === 'bottom') return { x: '62%', y: '100%' }
+  }
+
+  if (shape === 'trapezoid') {
+    if (side === 'left') return { x: '8%', y: '50%' }
+    if (side === 'right') return { x: '92%', y: '50%' }
+  }
+
+  if (shape === 'trapezoidAlt') {
+    if (side === 'left') return { x: '8%', y: '50%' }
+    if (side === 'right') return { x: '92%', y: '50%' }
+  }
+
+  return {
+    x: side === 'left' ? '0%' : side === 'right' ? '100%' : '50%',
+    y: side === 'top' ? '0%' : side === 'bottom' ? '100%' : '50%',
+  }
+}
+
+function getHandleStyle(shape: NodeShape, side: 'top' | 'right' | 'bottom' | 'left') {
+  const coordinates = getHandleCoordinates(shape, side)
+  return {
+    left: coordinates.x,
+    top: coordinates.y,
+    transform: 'translate(-50%, -50%)',
+    width: 8,
+    height: 8,
+    borderRadius: 999,
+    opacity: 0,
+    pointerEvents: 'none' as const,
+  }
+}
+
 export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
   const [isHovered, setIsHovered] = useState(false)
   const theme = getDiagramTheme(data.diagramType)
@@ -180,7 +221,16 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
           />
         </>
       ) : null}
-      <Handle type="target" position={Position.Top} style={{ background: theme.accent }} />
+      <Handle id="t-top" type="target" position={Position.Top} style={{ ...getHandleStyle(shape, 'top'), background: theme.accent }} />
+      <Handle id="t-right" type="target" position={Position.Right} style={{ ...getHandleStyle(shape, 'right'), background: theme.accent }} />
+      <Handle id="t-bottom" type="target" position={Position.Bottom} style={{ ...getHandleStyle(shape, 'bottom'), background: theme.accent }} />
+      <Handle id="t-left" type="target" position={Position.Left} style={{ ...getHandleStyle(shape, 'left'), background: theme.accent }} />
+
+      <Handle id="s-top" type="source" position={Position.Top} style={{ ...getHandleStyle(shape, 'top'), background: theme.accent }} />
+      <Handle id="s-right" type="source" position={Position.Right} style={{ ...getHandleStyle(shape, 'right'), background: theme.accent }} />
+      <Handle id="s-bottom" type="source" position={Position.Bottom} style={{ ...getHandleStyle(shape, 'bottom'), background: theme.accent }} />
+      <Handle id="s-left" type="source" position={Position.Left} style={{ ...getHandleStyle(shape, 'left'), background: theme.accent }} />
+
       <div
         style={{
           fontSize: '0.95rem',
@@ -192,7 +242,6 @@ export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
       >
         {data.label}
       </div>
-      <Handle type="source" position={Position.Bottom} style={{ background: theme.accent }} />
     </div>
   )
 }

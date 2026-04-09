@@ -22,6 +22,7 @@ import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
 import { SequenceGroupNode } from './diagram/SequenceGroupNode'
 import { StateGroupNode } from './diagram/StateGroupNode'
 import { StateNode } from './diagram/StateNode'
+import { FlowchartShapeEdge } from './diagram/FlowchartShapeEdge'
 import { compatibilityCoverageSummary } from './diagram/compatibilityMatrix'
 import { buildDiagramFromMermaid, type PipelineResult } from './diagram/pipeline'
 import { getDiagramTheme } from './diagram/diagramTheme'
@@ -39,6 +40,10 @@ const nodeTypes = {
   stateGroupNode: StateGroupNode,
   classNode: ClassNode,
   entityNode: EntityNode,
+}
+
+const edgeTypes = {
+  flowchartShapeEdge: FlowchartShapeEdge,
 }
 
 type WarningGroup = {
@@ -446,6 +451,7 @@ function App() {
             <ReactFlow
               className="flow-view"
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               nodes={nodes}
               edges={edges}
               onInit={(instance) => {

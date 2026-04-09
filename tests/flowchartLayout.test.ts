@@ -28,4 +28,50 @@ describe('flowchart subgraph layout', () => {
     expect((nodeA?.position.x || 0) < (nodeB?.position.x || 0)).toBe(true)
     expect((nodeB?.position.x || 0) < (nodeC?.position.x || 0)).toBe(true)
   })
+
+  it('assigns side handles for flowchart edges based on relative node positions', () => {
+    const source = `flowchart LR
+      A@{ shape: hexagon } --> B@{ shape: cylinder }
+      B --> C@{ shape: parallelogram }`
+
+    const parsed = parseFlowchartDiagram(source)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const layout = buildReactFlowState(parsed.data, 'flowchart')
+    const edgeAB = layout.edges.find((edge) => edge.source === 'A' && edge.target === 'B')
+    const edgeBC = layout.edges.find((edge) => edge.source === 'B' && edge.target === 'C')
+
+    expect(edgeAB?.type).toBe('flowchartShapeEdge')
+    expect((edgeAB?.data as { sourceShape?: string } | undefined)?.sourceShape).toBe('hexagon')
+    expect((edgeAB?.data as { targetShape?: string } | undefined)?.targetShape).toBe('cylinder')
+    expect(edgeAB?.sourceHandle).toBe('s-right')
+    expect(edgeAB?.targetHandle).toBe('t-left')
+    expect(edgeBC?.type).toBe('flowchartShapeEdge')
+    expect(edgeBC?.sourceHandle).toBe('s-right')
+    expect(edgeBC?.targetHandle).toBe('t-left')
+  })
+
+  it('uses top/bottom handles for vertical flow connections', () => {
+    const source = `flowchart TB
+      A@{ shape: cylinder } --> B@{ shape: hexagon }
+      B --> C@{ shape: diamond }`
+
+    const parsed = parseFlowchartDiagram(source)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const layout = buildReactFlowState(parsed.data, 'flowchart')
+    const edgeAB = layout.edges.find((edge) => edge.source === 'A' && edge.target === 'B')
+    const edgeBC = layout.edges.find((edge) => edge.source === 'B' && edge.target === 'C')
+
+    expect(edgeAB?.sourceHandle).toBe('s-bottom')
+    expect(edgeAB?.targetHandle).toBe('t-top')
+    expect(edgeBC?.sourceHandle).toBe('s-bottom')
+    expect(edgeBC?.targetHandle).toBe('t-top')
+  })
 })

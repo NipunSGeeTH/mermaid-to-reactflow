@@ -2,12 +2,140 @@ import * as dagre from 'dagre'
 import { MarkerType, type Edge, type Node } from 'reactflow'
 import type { DiagramType } from './detectDiagramType'
 import { getDiagramTheme } from './diagramTheme'
-import type { ParsedFlowchart, ParsedNode } from './types'
+import type { NodeShape, ParsedFlowchart, ParsedNode } from './types'
 
 type NodeSize = { width: number; height: number }
+type AnchorSide = 'top' | 'right' | 'bottom' | 'left'
+type Point = { x: number; y: number }
+type AnchorGeometry = {
+  center: Point
+  width: number
+  height: number
+  shape?: NodeShape
+}
 type LayoutResult = {
   nodes: Node[]
   edges: Edge[]
+}
+
+function shapeAnchorRatio(shape: NodeShape | undefined, side: AnchorSide): Point {
+  if (shape === 'parallelogram') {
+    if (side === 'top') return { x: 0.62, y: 0 }
+    if (side === 'bottom') return { x: 0.38, y: 1 }
+  }
+
+  if (shape === 'parallelogramAlt') {
+    if (side === 'top') return { x: 0.38, y: 0 }
+    if (side === 'bottom') return { x: 0.62, y: 1 }
+  }
+
+  if (shape === 'hexagon') {
+    if (side === 'left') return { x: 0.08, y: 0.5 }
+    if (side === 'right') return { x: 0.92, y: 0.5 }
+  }
+
+  if (shape === 'trapezoid' || shape === 'trapezoidAlt') {
+    if (side === 'left') return { x: 0.08, y: 0.5 }
+    if (side === 'right') return { x: 0.92, y: 0.5 }
+  }
+
+  return {
+    x: side === 'left' ? 0 : side === 'right' ? 1 : 0.5,
+    y: side === 'top' ? 0 : side === 'bottom' ? 1 : 0.5,
+  }
+}
+
+function sideNormal(side: AnchorSide): Point {
+  if (side === 'top') return { x: 0, y: -1 }
+  if (side === 'right') return { x: 1, y: 0 }
+  if (side === 'bottom') return { x: 0, y: 1 }
+  return { x: -1, y: 0 }
+}
+
+function dot(a: Point, b: Point) {
+  return a.x * b.x + a.y * b.y
+}
+
+function normalize(v: Point): Point {
+  const mag = Math.hypot(v.x, v.y)
+  if (mag === 0) {
+    return { x: 0, y: 0 }
+  }
+  return { x: v.x / mag, y: v.y / mag }
+}
+
+function anchorPoint(geometry: AnchorGeometry, side: AnchorSide): Point {
+  const ratio = shapeAnchorRatio(geometry.shape, side)
+  return {
+    x: geometry.center.x - geometry.width / 2 + geometry.width * ratio.x,
+    y: geometry.center.y - geometry.height / 2 + geometry.height * ratio.y,
+  }
+}
+
+function shapeSidePenalty(
+  shape: NodeShape | undefined,
+  side: AnchorSide,
+  axis: 'horizontal' | 'vertical',
+) {
+  if (!shape) {
+    return 0
+  }
+
+  // Mermaid-like preference: cylinders look cleaner on vertical anchors in vertical flow and side anchors in horizontal flow.
+  if (shape === 'cylinder') {
+    if (axis === 'vertical' && (side === 'left' || side === 'right')) {
+      return 12
+    }
+    if (axis === 'horizontal' && (side === 'top' || side === 'bottom')) {
+      return 12
+    }
+  }
+
+  return 0
+}
+
+function chooseAnchorsForEdge(sourceGeometry: AnchorGeometry, targetGeometry: AnchorGeometry): { source: AnchorSide; target: AnchorSide } {
+  const sides: AnchorSide[] = ['top', 'right', 'bottom', 'left']
+  const delta = {
+    x: targetGeometry.center.x - sourceGeometry.center.x,
+    y: targetGeometry.center.y - sourceGeometry.center.y,
+  }
+  const axis: 'horizontal' | 'vertical' = Math.abs(delta.x) >= Math.abs(delta.y) ? 'horizontal' : 'vertical'
+
+  let bestPair: { source: AnchorSide; target: AnchorSide } = { source: 'right', target: 'left' }
+  let bestScore = Number.POSITIVE_INFINITY
+
+  for (const sourceSide of sides) {
+    for (const targetSide of sides) {
+      const sourcePoint = anchorPoint(sourceGeometry, sourceSide)
+      const targetPoint = anchorPoint(targetGeometry, targetSide)
+      const vector = normalize({ x: targetPoint.x - sourcePoint.x, y: targetPoint.y - sourcePoint.y })
+
+      const sourceNormal = sideNormal(sourceSide)
+      const targetNormal = sideNormal(targetSide)
+      const targetInward = { x: -targetNormal.x, y: -targetNormal.y }
+
+      const distance = Math.hypot(targetPoint.x - sourcePoint.x, targetPoint.y - sourcePoint.y)
+      const sourceDirectionPenalty = (1 - Math.max(0, dot(vector, sourceNormal))) * 120
+      const targetDirectionPenalty = (1 - Math.max(0, dot(vector, targetInward))) * 120
+      const sourceShapePenalty = shapeSidePenalty(sourceGeometry.shape, sourceSide, axis)
+      const targetShapePenalty = shapeSidePenalty(targetGeometry.shape, targetSide, axis)
+
+      const score =
+        distance +
+        sourceDirectionPenalty +
+        targetDirectionPenalty +
+        sourceShapePenalty +
+        targetShapePenalty
+
+      if (score < bestScore) {
+        bestScore = score
+        bestPair = { source: sourceSide, target: targetSide }
+      }
+    }
+  }
+
+  return bestPair
 }
 
 const STATE_CHILD_GAP = 16
@@ -1111,6 +1239,22 @@ export function buildReactFlowState(
     applyFlowchartSubgraphLayout(nodes)
   }
 
+  const geometryByNodeId = new Map<string, AnchorGeometry>()
+
+  for (const node of nodes) {
+    const width = Number((node.style as { width?: number } | undefined)?.width || 0)
+    const height = Number((node.style as { height?: number } | undefined)?.height || 0)
+    geometryByNodeId.set(node.id, {
+      center: {
+        x: node.position.x + width / 2,
+        y: node.position.y + height / 2,
+      },
+      width,
+      height,
+      shape: (node.data as { shape?: NodeShape } | undefined)?.shape,
+    })
+  }
+
   const edges: Edge[] = parsed.edges.map((edge) => {
     const edgeStroke = String(edge.meta?.edgeStroke || theme.edge)
     const edgeStrokeWidth = Number(String(edge.meta?.edgeStrokeWidth || '').replace('px', ''))
@@ -1128,19 +1272,39 @@ export function buildReactFlowState(
     }
 
     const edgeType =
-      diagramType === 'classDiagram'
+      diagramType === 'flowchart'
+        ? 'flowchartShapeEdge'
+        : diagramType === 'classDiagram'
           ? 'bezier'
           : diagramType === 'erDiagram'
             ? 'straight'
             : 'smoothstep'
 
+    const sourceGeometry = geometryByNodeId.get(edge.source)
+    const targetGeometry = geometryByNodeId.get(edge.target)
+    const anchors =
+      diagramType === 'flowchart' && sourceGeometry && targetGeometry
+        ? chooseAnchorsForEdge(sourceGeometry, targetGeometry)
+        : null
+
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
+      sourceHandle: anchors ? `s-${anchors.source}` : undefined,
+      targetHandle: anchors ? `t-${anchors.target}` : undefined,
       type: edgeType as Edge['type'],
       label: edge.label,
       labelStyle: labelColor ? { fill: labelColor, color: labelColor, fontWeight: 700 } : undefined,
+      data:
+        diagramType === 'flowchart'
+          ? {
+              sourceShape: sourceGeometry?.shape,
+              targetShape: targetGeometry?.shape,
+              sourceSide: anchors?.source,
+              targetSide: anchors?.target,
+            }
+          : undefined,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: edgeStroke,
