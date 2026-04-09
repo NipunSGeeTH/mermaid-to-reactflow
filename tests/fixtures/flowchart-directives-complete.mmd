@@ -1,0 +1,49 @@
+flowchart TB
+    %% This diagram demonstrates comprehensive directive support
+    %% Coverage: classDef, class, style, linkStyle, click, comments
+
+    %% Node definitions
+    A["User Portal"]
+    B{Login?}
+    C["Dashboard"]
+    D["Settings"]
+    E["Logout"]
+    F["Home"]
+
+    %% Define reusable style classes
+    classDef criticalStyle fill:#ff6b6b,stroke:#c92a2a,stroke-width:3px,color:#fff
+    classDef successStyle fill:#51cf66,stroke:#2f9e44,stroke-width:2px,color:#fff
+    classDef warningStyle fill:#ffd43b,stroke:#f08c00,stroke-width:2px,color:#000
+    classDef infoStyle fill:#4dabf7,stroke:#1971c2,stroke-width:2px,color:#fff
+
+    %% Apply class-based styles to multiple nodes
+    class B criticalStyle
+    class C successStyle
+    class D infoStyle
+
+    %% Apply direct styles to individual nodes (style directive)
+    style A fill:#e8f5e9,stroke:#4caf50,stroke-width:2px,color:#1b5e20
+    style E fill:#ffebee,stroke:#f44336,stroke-width:2px,color:#b71c1c
+    style F fill:#f5f5f5,stroke:#757575,stroke-width:1px,color:#212121
+
+    %% Define edges with labels
+    A -->|Click Here| B
+    B -->|Yes| C
+    B -->|No| F
+    C --> D
+    C --> E
+    D --> E
+    F --> A
+
+    %% Style specific edges
+    linkStyle 0,2 stroke:#4caf50,stroke-width:3px
+    linkStyle 1 stroke:#c92a2a,stroke-width:3px
+    linkStyle 3,4,5,6 stroke:#9c27b0,stroke-width:2px
+
+    %% Click handlers
+    click A "https://example.com/portal" "Open Portal"
+    click C "https://example.com/dashboard" "Go to Dashboard"
+    click E "https://example.com/logout" "Logout"
+
+    %% Initialize diagram config
+    %%{init: {'flowchart': {'htmlLabels': true}, 'theme': 'default'}}%%

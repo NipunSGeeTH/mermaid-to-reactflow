@@ -450,6 +450,24 @@ function parseLinkStyleStatement(statement: string): LinkStyleDirective | null {
   }
 }
 
+function parseStyleDirectiveStatement(statement: string): { nodeId: string; style: ClassStyle } | null {
+  const matched = statement.match(/^style\s+([A-Za-z0-9_:-]+)\s+(.+)$/i)
+  if (!matched) {
+    return null
+  }
+
+  const nodeId = matched[1]
+  const styleRaw = matched[2].trim()
+  if (!styleRaw) {
+    return null
+  }
+
+  return {
+    nodeId,
+    style: parseStyleChunks(styleRaw),
+  }
+}
+
 function upsertNode(nodes: Map<string, ParsedNode>, ref: NodeRef, parentId?: string) {
   if (!nodes.has(ref.id)) {
     nodes.set(ref.id, {
@@ -484,6 +502,7 @@ export function parseFlowchart(text: string): ParseResult {
   const classAssignments = new Map<string, string>()
   const clickActions = new Map<string, ClickAction>()
   const linkStyleDirectives: LinkStyleDirective[] = []
+  const styleDirectives = new Map<string, ClassStyle>()
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const fullLine = lines[lineIndex]
@@ -581,6 +600,12 @@ export function parseFlowchart(text: string): ParseResult {
       const linkStyle = parseLinkStyleStatement(statement)
       if (linkStyle) {
         linkStyleDirectives.push(linkStyle)
+        continue
+      }
+
+      const styleDirective = parseStyleDirectiveStatement(statement)
+      if (styleDirective) {
+        styleDirectives.set(styleDirective.nodeId, styleDirective.style)
         continue
       }
 
@@ -737,6 +762,26 @@ export function parseFlowchart(text: string): ParseResult {
       meta: {
         ...(node.meta || {}),
         ...clickMeta,
+      },
+    })
+  }
+
+  for (const [nodeId, style] of styleDirectives.entries()) {
+    const node = nodes.get(nodeId)
+    if (!node) {
+      warnings.push(`Skipped style directive for unknown node: ${nodeId}`)
+      continue
+    }
+
+    nodes.set(nodeId, {
+      ...node,
+      meta: {
+        ...(node.meta || {}),
+        fill: style.fill,
+        stroke: style.stroke,
+        strokeWidth: style.strokeWidth,
+        color: style.color,
+        strokeDasharray: style.strokeDasharray,
       },
     })
   }

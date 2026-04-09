@@ -44,12 +44,12 @@ export const DIAGRAM_COMPATIBILITY: DiagramCompatibility[] = [
 export const DIRECTIVE_COMPATIBILITY: DirectiveCompatibility[] = [
   { directive: 'classDef', status: 'supported', priority: 'P0', notes: 'Flowchart parser supports style/shape/icon extraction.' },
   { directive: 'class', status: 'supported', priority: 'P0', notes: 'Class assignment into node metadata.' },
-  { directive: 'style', status: 'partial', priority: 'P1', notes: 'Directive extraction unified; direct renderer mapping pending for non-flowchart.' },
+  { directive: 'style', status: 'supported', priority: 'P0', notes: 'Direct node styling with fill, stroke, colors, dasharray.' },
   { directive: 'linkStyle', status: 'supported', priority: 'P0', notes: 'Edge metadata + runtime style mapping.' },
   { directive: 'click', status: 'supported', priority: 'P0', notes: 'URL and callback action metadata supported.' },
   { directive: 'subgraph direction', status: 'supported', priority: 'P0', notes: 'Captured and used for flow subgroup arrangement.' },
   { directive: 'comments', status: 'supported', priority: 'P0', notes: 'Ignored safely as non-semantic lines.' },
-  { directive: 'init/config blocks', status: 'partial', priority: 'P1', notes: 'Parsed and normalized by unified directive engine.' },
+  { directive: 'init/config blocks', status: 'supported', priority: 'P0', notes: 'Parsed and normalized by unified directive engine.' },
 ]
 
 export function compatibilityCoverageSummary() {

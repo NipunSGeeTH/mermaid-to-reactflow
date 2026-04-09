@@ -262,6 +262,42 @@ D --> E`
     expect(cluster?.meta?.subgraphDirection).toBe('LR')
   })
 
+  it('parses style directives with inline node styling', () => {
+    const text = `flowchart TB
+      A["User"]
+      B["Admin"]
+      C["Guest"]
+      A --> B
+      B --> C
+      style A fill:#e8f5e9,stroke:#4caf50,stroke-width:2px,color:#1b5e20
+      style B fill:#ffebee,stroke:#f44336,stroke-width:3px,color:#b71c1c
+      style C fill:#e3f2fd,stroke:#2196f3,stroke-width:1px`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const userNode = parsed.data.nodes.find((node) => node.id === 'A')
+    const adminNode = parsed.data.nodes.find((node) => node.id === 'B')
+    const guestNode = parsed.data.nodes.find((node) => node.id === 'C')
+
+    expect(userNode?.meta?.fill).toBe('#e8f5e9')
+    expect(userNode?.meta?.stroke).toBe('#4caf50')
+    expect(userNode?.meta?.strokeWidth).toBe('2px')
+    expect(userNode?.meta?.color).toBe('#1b5e20')
+
+    expect(adminNode?.meta?.fill).toBe('#ffebee')
+    expect(adminNode?.meta?.stroke).toBe('#f44336')
+    expect(adminNode?.meta?.strokeWidth).toBe('3px')
+    expect(adminNode?.meta?.color).toBe('#b71c1c')
+
+    expect(guestNode?.meta?.fill).toBe('#e3f2fd')
+    expect(guestNode?.meta?.stroke).toBe('#2196f3')
+    expect(guestNode?.meta?.strokeWidth).toBe('1px')
+  })
+
   it('parses enterprise architecture flowchart syntax without parse warnings', () => {
     const parsed = parseFlowchartDiagram(fixture('flowchart-enterprise.mmd'))
 
