@@ -1,4 +1,5 @@
 import { Handle, Position, type NodeProps } from 'reactflow'
+import { useState } from 'react'
 import type { DiagramType } from './detectDiagramType'
 import { getDiagramTheme } from './diagramTheme'
 
@@ -17,20 +18,30 @@ const SHAPE_RADIUS: Record<string, number> = {
 }
 
 export function DiagramNode({ data }: NodeProps<DiagramNodeData>) {
+  const [isHovered, setIsHovered] = useState(false)
   const theme = getDiagramTheme(data.diagramType)
   const shapeRadius = SHAPE_RADIUS[data.shape || 'rect'] ?? theme.nodeRadius
 
   return (
     <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       style={{
         minWidth: 170,
         maxWidth: 240,
         padding: '0.75rem 0.9rem',
         borderRadius: shapeRadius,
-        border: `2px solid ${theme.border}`,
-        background: `linear-gradient(180deg, ${theme.surface}, #ffffff)`,
-        boxShadow: `0 12px 24px ${theme.shadow}`,
+        border: `2px solid ${isHovered ? theme.accent : theme.border}`,
+        background: isHovered
+          ? `linear-gradient(180deg, ${theme.accentSoft}, #ffffff)`
+          : `linear-gradient(180deg, ${theme.surface}, #ffffff)`,
+        boxShadow: isHovered
+          ? `0 0 0 3px ${theme.accentSoft}, 0 12px 24px ${theme.shadow}`
+          : `0 12px 24px ${theme.shadow}`,
         color: '#0f172a',
+        cursor: 'pointer',
+        transition: 'all 0.2s ease-in-out',
+        transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
       }}
     >
       <Handle type="target" position={Position.Top} style={{ background: theme.accent }} />

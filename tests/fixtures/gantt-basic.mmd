@@ -1,0 +1,10 @@
+gantt
+    title Project Timeline
+    dateFormat YYYY-MM-DD
+    section Development
+    Task A           :a1, 2024-01-01, 30d
+    Task B           :a2, after a1, 20d
+    Task C           :crit, a3, 2024-02-15, 15d
+    section Testing
+    Test Phase       :a4, after a2, 25d
+    Deployment       :active, a5, after a4, 10d

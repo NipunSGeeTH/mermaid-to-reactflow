@@ -4,6 +4,7 @@ import { parseClassDiagram } from './classProcessor'
 import { parseErDiagram } from './erProcessor'
 import { parseFlowchartDiagram } from './flowchartProcessor'
 import { parseGenericDiagram } from './genericProcessor'
+import { parseGanttDiagram } from './ganttProcessor'
 import { parseSequenceDiagram } from './sequenceProcessor'
 import { parseStateDiagram } from './stateProcessor'
 
@@ -15,6 +16,7 @@ const PROCESSORS: Record<string, Parser> = {
   stateDiagram: parseStateDiagram,
   classDiagram: parseClassDiagram,
   erDiagram: parseErDiagram,
+  gantt: parseGanttDiagram,
 }
 
 export function parseByDiagramType(text: string, diagramType: DiagramType): ParseResult {

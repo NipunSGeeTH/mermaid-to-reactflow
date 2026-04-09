@@ -14,6 +14,7 @@ import 'reactflow/dist/style.css'
 import { ClassNode } from './diagram/ClassNode'
 import { EntityNode } from './diagram/EntityNode'
 import { DiagramNode } from './diagram/DiagramNode'
+import { GanttNode } from './diagram/GanttNode'
 import { SequenceMessageNode } from './diagram/SequenceMessageNode'
 import { SequenceNoteNode } from './diagram/SequenceNoteNode'
 import { SequenceParticipantNode } from './diagram/SequenceParticipantNode'
@@ -26,6 +27,7 @@ import './App.css'
 
 const nodeTypes = {
   diagramNode: DiagramNode,
+  ganttNode: GanttNode,
   sequenceParticipantNode: SequenceParticipantNode,
   sequenceGroupNode: SequenceGroupNode,
   sequenceMessageNode: SequenceMessageNode,
@@ -61,6 +63,10 @@ function getLegendItems(diagramType: string) {
 
   if (diagramType === 'erDiagram') {
     return ['Entity tables', 'Fields', 'Relationships']
+  }
+
+  if (diagramType === 'gantt') {
+    return ['Sections (groups)', 'Tasks with dates', 'Critical path', 'Dependencies']
   }
 
   return ['Generic mapping']
@@ -106,6 +112,19 @@ const SAMPLE_ER = `erDiagram
   CUSTOMER ||--o{ ORDER : places
   ORDER ||--|{ ORDER_ITEM : contains
   PRODUCT ||--o{ ORDER_ITEM : appears_in`
+
+const SAMPLE_GANTT = `gantt
+  title Project Roadmap
+  dateFormat YYYY-MM-DD
+  section Development
+  Phase 1 Planning    :p1, 2024-01-01, 14d
+  Phase 1 Development :p1dev, after p1, 28d
+  Phase 2 Planning    :crit, p2, after p1dev, 14d
+  section Testing
+  QA Phase 1          :qa1, after p1dev, 21d
+  QA Phase 2          :active, qa2, after p2, 21d
+  section Release
+  UAT & Launch        :uatlaunch, after qa2, 10d`
 
 function setHeaderDirection(source: string, direction: 'TB' | 'LR' | 'RL' | 'BT') {
   const lines = source.split('\n')
@@ -416,6 +435,9 @@ function App() {
               </button>
               <button type="button" onClick={() => setSource(SAMPLE_ER)}>
                 ER sample
+              </button>
+              <button type="button" onClick={() => setSource(SAMPLE_GANTT)}>
+                Gantt sample
               </button>
             </div>
           </div>

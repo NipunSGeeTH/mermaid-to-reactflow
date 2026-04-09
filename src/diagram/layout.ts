@@ -808,8 +808,90 @@ function getNodeType(diagramType: DiagramType): string {
     return 'entityNode'
   }
 
+  if (diagramType === 'gantt') {
+    return 'ganttNode'
+  }
+
   return 'diagramNode'
 }
+
+function layoutGanttNodes(parsed: ParsedFlowchart, diagramType: DiagramType): LayoutResult {
+  const theme = getDiagramTheme(diagramType)
+  const graph = new dagre.graphlib.Graph()
+  graph.setDefaultEdgeLabel(() => ({}))
+  graph.setGraph({
+    rankdir: 'TB',
+    ranksep: 100,
+    nodesep: 60,
+    marginx: 24,
+    marginy: 24,
+  })
+
+  // Add all nodes to graph
+  for (const node of parsed.nodes) {
+    const size = getNodeSize(node, diagramType)
+    graph.setNode(node.id, { width: size.width, height: size.height })
+  }
+
+  // Add edges to graph
+  for (const edge of parsed.edges) {
+    graph.setEdge(edge.source, edge.target)
+  }
+
+  // Layout the graph
+  dagre.layout(graph)
+
+  // Build nodes with positions
+  const nodes: Node[] = parsed.nodes.map((node) => {
+    const size = getNodeSize(node, diagramType)
+    const position = graph.node(node.id)
+
+    return {
+      id: node.id,
+      type: node.role === 'stateGroup' ? 'default' : getNodeType(diagramType),
+      data: {
+        label: node.label,
+        shape: node.shape,
+        diagramType,
+        role: node.role,
+        taskId: node.meta?.taskId,
+        critical: node.meta?.critical,
+        active: node.meta?.active,
+        duration: node.meta?.duration,
+        startDate: node.meta?.startDate,
+      },
+      position: {
+        x: position.x - size.width / 2,
+        y: position.y - size.height / 2,
+      },
+      style: {
+        width: size.width,
+        height: size.height,
+      },
+      parentId: node.parentId,
+    }
+  })
+
+  // Build edges
+  const edges: Edge[] = parsed.edges.map((edge) => {
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      animated: edge.meta?.type === 'dependency',
+      style: {
+        stroke: edge.style === 'dotted' ? theme.accentSoft : theme.border,
+        strokeDasharray: edge.style === 'dotted' ? '5,5' : undefined,
+        strokeWidth: edge.style === 'thick' ? 2 : 1,
+      },
+      label: edge.label,
+      markerEnd: { type: MarkerType.ArrowClosed },
+    }
+  })
+
+  return { nodes, edges }
+}
+
 
 export function buildReactFlowState(
   parsed: ParsedFlowchart,
@@ -824,6 +906,10 @@ export function buildReactFlowState(
 
   if (diagramType === 'stateDiagram') {
     return layoutStateNodes(parsed, diagramType)
+  }
+
+  if (diagramType === 'gantt') {
+    return layoutGanttNodes(parsed, diagramType)
   }
 
   const theme = getDiagramTheme(diagramType)

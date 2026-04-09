@@ -1,0 +1,20 @@
+flowchart TB
+    subgraph Frontend["Frontend"]
+        UI[("UI")]
+        Button["Click Button"]
+    end
+    
+    subgraph Backend["Backend"]
+        API["API Server"]
+        DB[(Database)]
+    end
+    
+    subgraph External["External Services"]
+        Payment["Payment Gateway"]
+    end
+    
+    UI --> Button
+    Button --> API
+    API --> DB
+    API --> Payment
+    Payment --> API

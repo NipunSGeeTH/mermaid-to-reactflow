@@ -62,6 +62,16 @@ const THEMES: Record<string, DiagramTheme> = {
     shadow: 'rgba(219, 39, 119, 0.15)',
     nodeRadius: 12,
   },
+  gantt: {
+    name: 'Gantt',
+    accent: '#f59e0b',
+    accentSoft: '#fef3c7',
+    border: '#d97706',
+    surface: '#fffbeb',
+    edge: '#b45309',
+    shadow: 'rgba(245, 158, 11, 0.15)',
+    nodeRadius: 8,
+  },
   generic: {
     name: 'Generic',
     accent: '#475569',
@@ -93,6 +103,10 @@ export function getDiagramTheme(diagramType: DiagramType): DiagramTheme {
 
   if (diagramType === 'erDiagram') {
     return THEMES.erDiagram
+  }
+
+  if (diagramType === 'gantt') {
+    return THEMES.gantt
   }
 
   return THEMES.generic

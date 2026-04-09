@@ -3,12 +3,80 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseClassDiagram } from '../src/diagram/processors/classProcessor'
 import { parseErDiagram } from '../src/diagram/processors/erProcessor'
+import { parseFlowchartDiagram } from '../src/diagram/processors/flowchartProcessor'
+import { parseGanttDiagram } from '../src/diagram/processors/ganttProcessor'
 import { parseSequenceDiagram } from '../src/diagram/processors/sequenceProcessor'
 import { parseStateDiagram } from '../src/diagram/processors/stateProcessor'
 
 function fixture(name: string) {
   return readFileSync(join(process.cwd(), 'tests', 'fixtures', name), 'utf8')
 }
+
+describe('flowchart processor', () => {
+  it('parses nodes with different shapes', () => {
+    const text = `flowchart TB
+A["Rectangle"]
+B("Round")
+C{Diamond}
+D((Circle))
+E([Stadium])
+A --> B
+B --> C
+C --> D
+D --> E`
+    const parsed = parseFlowchartDiagram(text)
+
+    if (!parsed.ok) {
+      console.error('Parse error:', parsed.error)
+    }
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.some((node) => node.shape === 'rect')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'round')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'diamond')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'circle')).toBe(true)
+    expect(parsed.data.nodes.some((node) => node.shape === 'stadium')).toBe(true)
+    expect(parsed.data.edges.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('parses subgraph declarations and groups nodes', () => {
+    const parsed = parseFlowchartDiagram(fixture('flowchart-subgraph.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const subgraphNodes = parsed.data.nodes.filter((node) => node.role === 'stateGroup')
+    expect(subgraphNodes.length).toBeGreaterThanOrEqual(3)
+    expect(subgraphNodes.some((node) => node.label === 'Frontend')).toBe(true)
+    expect(subgraphNodes.some((node) => node.label === 'Backend')).toBe(true)
+    expect(subgraphNodes.some((node) => node.label === 'External Services')).toBe(true)
+
+    const childNodes = parsed.data.nodes.filter((node) => node.parentId)
+    expect(childNodes.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('parses edge labels with different operators', () => {
+    const text = `flowchart LR
+      A["Start"] -->|solid| B["Solid"]
+      B -.->|dotted| C["Dotted"]
+      C ==>|thick| D["Thick"]`
+    const parsed = parseFlowchartDiagram(text)
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.edges.some((edge) => edge.style === 'solid' && edge.label === 'solid')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.style === 'dotted' && edge.label === 'dotted')).toBe(true)
+    expect(parsed.data.edges.some((edge) => edge.style === 'thick' && edge.label === 'thick')).toBe(true)
+  })
+})
 
 describe('sequence processor', () => {
   it('parses participants, messages, and control blocks', () => {
@@ -276,5 +344,61 @@ describe('ER processor', () => {
 
     expect(parsed.data.warnings.some((warning) => warning.includes('unsupported ER statement'))).toBe(true)
     expect(parsed.data.edges.some((edge) => edge.label === 'appears_in')).toBe(true)
+  })
+})
+
+describe('gantt processor', () => {
+  it('parses tasks, sections, and dependencies', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    expect(parsed.data.nodes.length).toBeGreaterThan(0)
+    const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
+    expect(taskNodes.length).toBeGreaterThanOrEqual(5)
+    expect(parsed.data.edges.length).toBeGreaterThan(0)
+  })
+
+  it('correctly identifies critical and active tasks', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
+    expect(taskNodes.some((node) => node.meta?.critical === true)).toBe(true)
+    expect(taskNodes.some((node) => node.meta?.active === true)).toBe(true)
+  })
+
+  it('parses task dates and durations', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const taskNodes = parsed.data.nodes.filter((node) => node.role === 'event')
+    expect(taskNodes.some((node) => node.meta?.duration && Number(node.meta.duration) > 0)).toBe(true)
+    expect(taskNodes.some((node) => node.meta?.startDate)).toBe(true)
+  })
+
+  it('includes section information in parent nodes', () => {
+    const parsed = parseGanttDiagram(fixture('gantt-basic.mmd'))
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+
+    const sectionNodes = parsed.data.nodes.filter((node) => node.role === 'stateGroup')
+    expect(sectionNodes.length).toBeGreaterThanOrEqual(2)
+    expect(sectionNodes.some((node) => node.label === 'Development')).toBe(true)
+    expect(sectionNodes.some((node) => node.label === 'Testing')).toBe(true)
   })
 })

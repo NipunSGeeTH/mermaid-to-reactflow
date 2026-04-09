@@ -87,11 +87,37 @@ export function parseFlowchart(text: string): ParseResult {
   const edges: ParsedEdge[] = []
   const warnings: string[] = []
   let direction: FlowDirection = 'TB'
+  let currentSubgraph: string | null = null
+  const subgraphs = new Map<string, string>() // id -> title
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const fullLine = lines[lineIndex]
 
     if (!fullLine.trim() || fullLine.trimStart().startsWith('%%')) {
+      continue
+    }
+
+    // Handle subgraph start
+    const subgraphMatch = fullLine.match(/^\s*subgraph\s+([A-Za-z0-9_-]+)\s*\[\s*"?([^"]*)?"?\s*\]/)
+    if (subgraphMatch) {
+      const subgraphId = subgraphMatch[1]
+      const subgraphTitle = subgraphMatch[2] || subgraphId
+      currentSubgraph = subgraphId
+      subgraphs.set(subgraphId, subgraphTitle)
+
+      // Add subgraph as a group node
+      nodes.set(subgraphId, {
+        id: subgraphId,
+        label: subgraphTitle,
+        shape: 'rect',
+        role: 'stateGroup',
+      })
+      continue
+    }
+
+    // Handle subgraph end
+    if (fullLine.trim() === 'end') {
+      currentSubgraph = null
       continue
     }
 
@@ -164,6 +190,7 @@ export function parseFlowchart(text: string): ParseResult {
               label: ref.label || ref.id,
               shape: ref.shape || 'rect',
               role: 'generic',
+              parentId: currentSubgraph || undefined,
             })
           } else {
             const existing = nodes.get(ref.id)!
@@ -172,6 +199,7 @@ export function parseFlowchart(text: string): ParseResult {
               label: ref.label || existing.label,
               shape: ref.shape || existing.shape,
               role: existing.role || 'generic',
+              parentId: currentSubgraph || existing.parentId,
             })
           }
         }
@@ -195,6 +223,7 @@ export function parseFlowchart(text: string): ParseResult {
           label: standalone.label || existing?.label || standalone.id,
           shape: standalone.shape || existing?.shape || 'rect',
           role: existing?.role || 'generic',
+          parentId: currentSubgraph || existing?.parentId,
         })
         continue
       }
